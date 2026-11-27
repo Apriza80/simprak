@@ -3,23 +3,33 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // User::factory(10)->create();
+        // 1. Akun Laboran (Langsung aktif, tidak perlu ganti password awal)
+        User::create([
+            'nim_nip' => 'laboran01',
+            'name' => 'Admin Laboran Informatika',
+            'email' => 'laboran@umsida.ac.id',
+            'no_hp' => '081234567890',
+            'role' => 'laboran',
+            'is_password_changed' => true,
+            'password' => Hash::make('laboran123'),
+        ]);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        // 2. Akun Contoh Mahasiswa (Password default = NIM, wajib ganti password saat login pertama)
+        User::create([
+            'nim_nip' => '241080200065',
+            'name' => 'Apriza Wahyu Setiawan',
+            'email' => null,
+            'no_hp' => null,
+            'role' => 'mahasiswa',
+            'is_password_changed' => false,
+            'password' => Hash::make('241080200065'),
         ]);
     }
 }
