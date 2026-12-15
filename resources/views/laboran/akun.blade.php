@@ -37,10 +37,31 @@
 @endsection
 
 @section('content')
+    @php
+        $daftarAkun = $users ?? \App\Models\User::orderBy('role')->orderBy('name')->get();
+    @endphp
+
     @if (session('success'))
         <div class="alert alert-success py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
             <i class="bi bi-check-circle-fill"></i>
             <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
+    @if (session('error'))
+        <div class="alert alert-danger py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>{{ session('error') }}</span>
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">
+            <ul class="mb-0 ps-3">
+                @foreach ($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
         </div>
     @endif
 
@@ -73,240 +94,186 @@
 
         <!-- Baris Daftar Akun -->
         <div class="list-group list-group-flush" id="daftarAkunList">
-            <!-- Baris 1: Dosen (Status Aktif) -->
-            <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 akun-row" data-role="Dosen">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; font-size: 0.85rem;">
-                        IA
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-bold text-dark small">Irwan Alnarus Kautsar, Ph.D</span>
-                            <span class="badge bg-primary-subtle text-primary" style="font-size: 0.7rem;">Dosen</span>
-                            <span class="badge bg-success-subtle text-success" style="font-size: 0.68rem;">
-                                <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem;"></i>Aktif
-                            </span>
+            @forelse ($daftarAkun as $u)
+                @php
+                    $roleLabel = ucfirst($u->role);
+                    $parts = preg_split('/\s+/', trim($u->name));
+                    $inisial = strtoupper(substr($parts[0] ?? 'U', 0, 1) . substr($parts[1] ?? ($parts[0] ?? ''), 0, 1));
+                    $isAktif = $u->is_active ?? true;
+                    $badgeRoleClass = match ($u->role) {
+                        'dosen' => 'bg-primary-subtle text-primary',
+                        'aslab' => 'bg-success-subtle text-success',
+                        'laboran' => 'bg-info-subtle text-info',
+                        default => 'bg-secondary-subtle text-secondary',
+                    };
+                    $avatarClass = !$isAktif
+                        ? 'bg-danger-subtle text-danger'
+                        : match ($u->role) {
+                            'dosen' => 'bg-primary-subtle text-primary',
+                            'aslab' => 'bg-success-subtle text-success',
+                            'laboran' => 'bg-info-subtle text-info',
+                            default => 'bg-secondary-subtle text-secondary',
+                        };
+                    $labelIdentitas = match ($u->role) {
+                        'dosen' => 'NIP',
+                        'laboran' => 'NIP/ID',
+                        default => 'NIM',
+                    };
+                    $labelReset = $u->role === 'mahasiswa' ? 'Reset ke NIM' : 'Reset Password';
+                @endphp
+                <div class="list-group-item p-3 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 akun-row {{ !$isAktif ? 'bg-light-subtle' : '' }}" data-role="{{ $roleLabel }}">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-circle {{ $avatarClass }} fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; font-size: 0.85rem;">
+                            {{ $inisial }}
                         </div>
-                        <div class="text-muted" style="font-size: 0.78rem;">NIP: 214318 &bull; irwan@umsida.ac.id</div>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <form action="/laboran/akun/reset-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="Irwan Alnarus Kautsar, Ph.D">
-                        <input type="hidden" name="identitas" value="214318">
-                        <button type="submit" class="btn btn-outline-secondary btn-sm fw-medium" onclick="return confirm('Reset password ke NIP (214318)?')">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Password
-                        </button>
-                    </form>
-                    <form action="/laboran/akun/toggle-status-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="Irwan Alnarus Kautsar, Ph.D">
-                        <input type="hidden" name="status_baru" value="dinonaktifkan">
-                        <button type="submit" class="btn btn-outline-danger btn-sm fw-medium" onclick="return confirm('Nonaktifkan akun Dosen ini? Pengguna tidak akan bisa login.')">
-                            <i class="bi bi-person-slash me-1"></i> Nonaktifkan
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Baris 2: Aslab (Status Aktif) -->
-            <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 akun-row" data-role="Aslab">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle bg-success-subtle text-success fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; font-size: 0.85rem;">
-                        AD
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-bold text-dark small">Aira Diandra Zanazubir M.</span>
-                            <span class="badge bg-success-subtle text-success" style="font-size: 0.7rem;">Aslab</span>
-                            <span class="badge bg-success-subtle text-success" style="font-size: 0.68rem;">
-                                <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem;"></i>Aktif
-                            </span>
+                        <div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="fw-bold {{ $isAktif ? 'text-dark' : 'text-secondary' }} small">{{ $u->name }}</span>
+                                <span class="badge {{ $badgeRoleClass }}" style="font-size: 0.7rem;">{{ $roleLabel }}</span>
+                                @if ($isAktif)
+                                    <span class="badge bg-success-subtle text-success" style="font-size: 0.68rem;">
+                                        <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem;"></i>Aktif
+                                    </span>
+                                @else
+                                    <span class="badge bg-danger-subtle text-danger" style="font-size: 0.68rem;">
+                                        <i class="bi bi-slash-circle me-1"></i>Nonaktif
+                                    </span>
+                                @endif
+                            </div>
+                            <div class="text-muted" style="font-size: 0.78rem;">
+                                {{ $labelIdentitas }}: {{ $u->nim_nip }}
+                                @if ($u->email) &bull; {{ $u->email }} @elseif ($u->no_hp) &bull; {{ $u->no_hp }} @endif
+                            </div>
                         </div>
-                        <div class="text-muted" style="font-size: 0.78rem;">NIM: 231080200014 &bull; +62 857 2296-0077</div>
+                    </div>
+
+                    <div class="d-flex align-items-center flex-wrap gap-2 w-100 w-md-auto justify-content-start justify-content-md-end ms-md-auto">
+                        <button
+                            type="button"
+                            class="btn btn-outline-primary btn-sm fw-medium btn-edit-akun"
+                            data-bs-toggle="modal"
+                            data-bs-target="#modalEditAkun"
+                            data-id="{{ $u->id }}"
+                            data-name="{{ e($u->name) }}"
+                            data-nim-nip="{{ e($u->nim_nip) }}"
+                            data-role="{{ e($u->role) }}"
+                            data-no-hp="{{ e($u->no_hp ?? '') }}"
+                            data-email="{{ e($u->email ?? '') }}"
+                            title="Edit Akun"
+                        >
+                            <i class="bi bi-pencil me-1"></i> Edit
+                        </button>
+
+                        @if ($isAktif)
+                            <form action="{{ route('laboran.akun.reset', $u->id) }}" method="POST" class="m-0">
+                                @csrf
+                                <button type="submit" class="btn btn-outline-secondary btn-sm fw-medium" onclick="return confirm('Reset password ke {{ $labelIdentitas }} ({{ $u->nim_nip }})?')">
+                                    <i class="bi bi-arrow-counterclockwise me-1"></i> {{ $labelReset }}
+                                </button>
+                            </form>
+                            @if (auth()->id() !== $u->id)
+                                <form action="{{ route('laboran.akun.toggle', $u->id) }}" method="POST" class="m-0">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="btn btn-outline-danger btn-sm fw-medium" onclick="return confirm('Nonaktifkan akun ini? Pengguna tidak akan bisa login.')">
+                                        <i class="bi bi-person-slash me-1"></i> Nonaktifkan
+                                    </button>
+                                </form>
+                            @endif
+                        @else
+                            <form action="{{ route('laboran.akun.toggle', $u->id) }}" method="POST" class="m-0">
+                                @csrf
+                                @method('PATCH')
+                                <button type="submit" class="btn btn-success btn-sm fw-medium" onclick="return confirm('Aktifkan kembali akses login akun ini?')">
+                                    <i class="bi bi-person-check me-1"></i> Aktifkan
+                                </button>
+                            </form>
+                        @endif
+
+                        @if (auth()->id() !== $u->id)
+                            <form action="{{ route('laboran.akun.hapus', $u->id) }}" method="POST" class="m-0" onsubmit="return confirm('Hapus akun {{ addslashes($u->name) }} secara permanen?')">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="btn btn-light border btn-sm text-danger fw-medium" title="Hapus Akun">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </div>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <form action="/laboran/akun/reset-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="Aira Diandra Zanazubir M.">
-                        <input type="hidden" name="identitas" value="231080200014">
-                        <button type="submit" class="btn btn-outline-secondary btn-sm fw-medium" onclick="return confirm('Reset password ke NIM (231080200014)?')">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Password
-                        </button>
-                    </form>
-                    <form action="/laboran/akun/toggle-status-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="Aira Diandra Zanazubir M.">
-                        <input type="hidden" name="status_baru" value="dinonaktifkan">
-                        <button type="submit" class="btn btn-outline-danger btn-sm fw-medium" onclick="return confirm('Nonaktifkan akun Aslab ini?')">
-                            <i class="bi bi-person-slash me-1"></i> Nonaktifkan
-                        </button>
-                    </form>
+            @empty
+                <div class="list-group-item p-4 text-center text-secondary small">
+                    Belum ada data akun pengguna di database.
                 </div>
-            </div>
-
-            <!-- Baris 3: Aslab 2 -->
-            <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 akun-row" data-role="Aslab">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle bg-success-subtle text-success fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; font-size: 0.85rem;">
-                        MU
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-bold text-dark small">M Ubaidillah Dahlan</span>
-                            <span class="badge bg-success-subtle text-success" style="font-size: 0.7rem;">Aslab</span>
-                            <span class="badge bg-success-subtle text-success" style="font-size: 0.68rem;">
-                                <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem;"></i>Aktif
-                            </span>
-                        </div>
-                        <div class="text-muted" style="font-size: 0.78rem;">NIM: 231080200042 &bull; +62 812 3456-7890</div>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <form action="/laboran/akun/reset-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="M Ubaidillah Dahlan">
-                        <input type="hidden" name="identitas" value="231080200042">
-                        <button type="submit" class="btn btn-outline-secondary btn-sm fw-medium" onclick="return confirm('Reset password ke NIM (231080200042)?')">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset Password
-                        </button>
-                    </form>
-                    <form action="/laboran/akun/toggle-status-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="M Ubaidillah Dahlan">
-                        <input type="hidden" name="status_baru" value="dinonaktifkan">
-                        <button type="submit" class="btn btn-outline-danger btn-sm fw-medium" onclick="return confirm('Nonaktifkan akun Aslab ini?')">
-                            <i class="bi bi-person-slash me-1"></i> Nonaktifkan
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Baris 4: Mahasiswa (Status Aktif) -->
-            <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 akun-row" data-role="Mahasiswa">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle bg-secondary-subtle text-secondary fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; font-size: 0.85rem;">
-                        AS
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-bold text-dark small">ALANG SATRIO WICAKSONO</span>
-                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">Mahasiswa</span>
-                            <span class="badge bg-success-subtle text-success" style="font-size: 0.68rem;">
-                                <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem;"></i>Aktif
-                            </span>
-                        </div>
-                        <div class="text-muted" style="font-size: 0.78rem;">NIM: 261080200008 &bull; Kelas 1/A1</div>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <form action="/laboran/akun/reset-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="ALANG SATRIO WICAKSONO">
-                        <input type="hidden" name="identitas" value="261080200008">
-                        <button type="submit" class="btn btn-outline-secondary btn-sm fw-medium" onclick="return confirm('Reset password mahasiswa ini kembali ke NIM (261080200008)?')">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset ke NIM
-                        </button>
-                    </form>
-                    <form action="/laboran/akun/toggle-status-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="ALANG SATRIO WICAKSONO">
-                        <input type="hidden" name="status_baru" value="dinonaktifkan">
-                        <button type="submit" class="btn btn-outline-danger btn-sm fw-medium" onclick="return confirm('Nonaktifkan akun mahasiswa ini?')">
-                            <i class="bi bi-person-slash me-1"></i> Nonaktifkan
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Baris 5: Mahasiswa (Status Nonaktif) -->
-            <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 bg-light-subtle akun-row" data-role="Mahasiswa">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle bg-danger-subtle text-danger fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; font-size: 0.85rem;">
-                        GP
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-bold text-secondary small">GALA PRIMA</span>
-                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">Mahasiswa</span>
-                            <span class="badge bg-danger-subtle text-danger" style="font-size: 0.68rem;">
-                                <i class="bi bi-slash-circle me-1"></i>Nonaktif
-                            </span>
-                        </div>
-                        <div class="text-muted" style="font-size: 0.78rem;">NIM: 261080200019 &bull; Kelas 1/A1</div>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <form action="/laboran/akun/toggle-status-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="GALA PRIMA">
-                        <input type="hidden" name="status_baru" value="diaktifkan kembali">
-                        <button type="submit" class="btn btn-success btn-sm fw-medium" onclick="return confirm('Aktifkan kembali akses login akun ini?')">
-                            <i class="bi bi-person-check me-1"></i> Aktifkan
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Baris 6: Mahasiswa 3 (Untuk Simulasi Multi-Halaman Pagination) -->
-            <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 akun-row" data-role="Mahasiswa">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-circle bg-secondary-subtle text-secondary fw-bold d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; font-size: 0.85rem;">
-                        RN
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-bold text-dark small">RISKY NENDRA ARDIAN SYAH</span>
-                            <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">Mahasiswa</span>
-                            <span class="badge bg-success-subtle text-success" style="font-size: 0.68rem;">
-                                <i class="bi bi-circle-fill me-1" style="font-size: 0.45rem;"></i>Aktif
-                            </span>
-                        </div>
-                        <div class="text-muted" style="font-size: 0.78rem;">NIM: 261080200011 &bull; Kelas 1/A1</div>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <form action="/laboran/akun/reset-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="RISKY NENDRA ARDIAN SYAH">
-                        <input type="hidden" name="identitas" value="261080200011">
-                        <button type="submit" class="btn btn-outline-secondary btn-sm fw-medium" onclick="return confirm('Reset password mahasiswa ini kembali ke NIM (261080200011)?')">
-                            <i class="bi bi-arrow-counterclockwise me-1"></i> Reset ke NIM
-                        </button>
-                    </form>
-                    <form action="/laboran/akun/toggle-status-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="nama" value="RISKY NENDRA ARDIAN SYAH">
-                        <input type="hidden" name="status_baru" value="dinonaktifkan">
-                        <button type="submit" class="btn btn-outline-danger btn-sm fw-medium" onclick="return confirm('Nonaktifkan akun mahasiswa ini?')">
-                            <i class="bi bi-person-slash me-1"></i> Nonaktifkan
-                        </button>
-                    </form>
-                </div>
-            </div>
+            @endforelse
         </div>
 
         <!-- Footer Pagination (Responsif HP & Laptop) -->
         <div class="p-3 bg-light border-top d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <small class="text-secondary" id="infoPaginationAkun">Menampilkan 1–5 dari 6 akun</small>
+            <small class="text-secondary" id="infoPaginationAkun">Menampilkan data akun</small>
             <nav aria-label="Navigasi Halaman Akun">
                 <ul class="pagination pagination-sm mb-0" id="paginationAkun"></ul>
             </nav>
         </div>
     </div>
 
+    <!-- Modal Edit Akun -->
+    <div class="modal fade" id="modalEditAkun" tabindex="-1" aria-labelledby="modalEditAkunLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow">
+                <form id="formEditAkun" method="POST" action="">
+                    @csrf
+                    @method('PUT')
+                    <div class="modal-header">
+                        <h6 class="modal-title fw-bold" id="modalEditAkunLabel">
+                            <i class="bi bi-pencil-square me-1 text-primary"></i> Edit Data Akun
+                        </h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="editNamaAkun" class="form-label small fw-semibold">Nama Lengkap</label>
+                            <input type="text" name="name" id="editNamaAkun" class="form-control form-control-sm" required>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-12 col-sm-6">
+                                <label for="editNimNipAkun" class="form-label small fw-semibold">NIP / NIM</label>
+                                <input type="text" name="nim_nip" id="editNimNipAkun" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-12 col-sm-6">
+                                <label for="editRoleAkun" class="form-label small fw-semibold">Role</label>
+                                <select name="role" id="editRoleAkun" class="form-select form-select-sm" required>
+                                    <option value="laboran">Laboran</option>
+                                    <option value="dosen">Dosen</option>
+                                    <option value="aslab">Aslab</option>
+                                    <option value="mahasiswa">Mahasiswa</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editNoHpAkun" class="form-label small fw-semibold">No. HP / WhatsApp</label>
+                            <input type="text" name="no_hp" id="editNoHpAkun" class="form-control form-control-sm" placeholder="Contoh: 085163024682 atau +62 851-6302-4682">
+                        </div>
+                        <div class="mb-0">
+                            <label for="editEmailAkun" class="form-label small fw-semibold">Email (Opsional)</label>
+                            <input type="email" name="email" id="editEmailAkun" class="form-control form-control-sm" placeholder="nama@email.com">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary btn-sm fw-semibold px-3">
+                            <i class="bi bi-check2 me-1"></i> Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <script>
         let selectedRole = 'all';
         let currentPage = 1;
-        const rowsPerPage = 15; // Nanti saat pakai database Laravel, diganti User::paginate(15)
+        const rowsPerPage = 15;
         const cariAkunInput = document.getElementById('cariAkun');
         const paginationContainer = document.getElementById('paginationAkun');
         const infoPagination = document.getElementById('infoPaginationAkun');
@@ -315,14 +282,12 @@
             const keyword = cariAkunInput.value.toLowerCase();
             const allRows = Array.from(document.querySelectorAll('.akun-row'));
 
-            // 1. Filter berdasarkan role & kata kunci
             const filteredRows = allRows.filter(row => {
                 const matchRole = (selectedRole === 'all' || row.getAttribute('data-role') === selectedRole);
                 const matchText = row.innerText.toLowerCase().includes(keyword);
                 return matchRole && matchText;
             });
 
-            // 2. Hitung total halaman
             const totalItems = filteredRows.length;
             const totalPages = Math.max(1, Math.ceil(totalItems / rowsPerPage));
             if (currentPage > totalPages) currentPage = totalPages;
@@ -330,11 +295,9 @@
             const startIdx = (currentPage - 1) * rowsPerPage;
             const endIdx = startIdx + rowsPerPage;
 
-            // 3. Sembunyikan semua dulu, lalu tampilkan yang masuk halaman aktif
             allRows.forEach(row => row.classList.add('d-none'));
             filteredRows.slice(startIdx, endIdx).forEach(row => row.classList.remove('d-none'));
 
-            // 4. Update teks info jumlah data
             if (totalItems === 0) {
                 infoPagination.textContent = 'Tidak ada akun yang cocok';
             } else {
@@ -343,10 +306,8 @@
                 infoPagination.textContent = `Menampilkan ${showFrom}–${showTo} dari ${totalItems} akun`;
             }
 
-            // 5. Render tombol nomor halaman
             paginationContainer.innerHTML = '';
 
-            // Tombol Prev
             const prevLi = document.createElement('li');
             prevLi.className = `page-item ${currentPage === 1 ? 'disabled' : ''}`;
             prevLi.innerHTML = `<button class="page-link" type="button">&laquo;</button>`;
@@ -358,7 +319,6 @@
             });
             paginationContainer.appendChild(prevLi);
 
-            // Tombol Angka Halaman
             for (let p = 1; p <= totalPages; p++) {
                 const pageLi = document.createElement('li');
                 pageLi.className = `page-item ${p === currentPage ? 'active' : ''}`;
@@ -370,7 +330,6 @@
                 paginationContainer.appendChild(pageLi);
             }
 
-            // Tombol Next
             const nextLi = document.createElement('li');
             nextLi.className = `page-item ${currentPage === totalPages ? 'disabled' : ''}`;
             nextLi.innerHTML = `<button class="page-link" type="button">&raquo;</button>`;
@@ -383,7 +342,6 @@
             paginationContainer.appendChild(nextLi);
         }
 
-        // Event klik Tab Role
         document.querySelectorAll('.role-tab').forEach(btn => {
             btn.addEventListener('click', function () {
                 document.querySelectorAll('.role-tab').forEach(b => {
@@ -399,13 +357,25 @@
             });
         });
 
-        // Event ketik pencarian
         cariAkunInput.addEventListener('keyup', function () {
             currentPage = 1;
             renderAkunTable();
         });
 
-        // Jalankan pertama kali saat halaman dibuka
+        document.querySelectorAll('.btn-edit-akun').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const userId = this.getAttribute('data-id');
+                const form = document.getElementById('formEditAkun');
+                form.action = `/laboran/akun/${userId}`;
+
+                document.getElementById('editNamaAkun').value = this.getAttribute('data-name') || '';
+                document.getElementById('editNimNipAkun').value = this.getAttribute('data-nim-nip') || '';
+                document.getElementById('editRoleAkun').value = this.getAttribute('data-role') || 'aslab';
+                document.getElementById('editNoHpAkun').value = this.getAttribute('data-no-hp') || '';
+                document.getElementById('editEmailAkun').value = this.getAttribute('data-email') || '';
+            });
+        });
+
         renderAkunTable();
     </script>
 @endsection

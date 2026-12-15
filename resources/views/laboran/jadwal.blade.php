@@ -37,10 +37,40 @@
 @endsection
 
 @section('content')
+    @php
+        $daftarPraktikum = $praktikums ?? \App\Models\Praktikum::with(['sesiPraktikums', 'kelompoks.aslab', 'kelompoks.anggota'])->latest()->get();
+        $semuaKelompok = $daftarPraktikum->flatMap(fn ($p) => $p->kelompoks)->pluck('nama_kelompok')->unique()->values();
+        $kelompokBelumTertaut = $daftarPraktikum->flatMap(fn ($p) => $p->kelompoks)->filter(fn ($k) => is_null($k->aslab_id));
+    @endphp
+
     @if (session('success'))
         <div class="alert alert-success py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
-            <i class="bi bi-check-circle-fill"></i>
+            <i class="bi bi-check-circle-fill flex-shrink-0"></i>
             <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
+    @if (session('warning'))
+        <div class="alert alert-warning py-2 px-3 small rounded-3 d-flex align-items-start gap-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-0.5"></i>
+            <div>
+                <div class="fw-bold">Perhatian Pencocokan Akun Aslab</div>
+                <div>{{ session('warning') }}</div>
+            </div>
+        </div>
+    @elseif ($kelompokBelumTertaut->isNotEmpty())
+        <div class="alert alert-warning py-2 px-3 small rounded-3 d-flex align-items-start gap-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-0.5"></i>
+            <div>
+                Terdapat <strong>{{ $kelompokBelumTertaut->count() }} kelompok</strong> yang jadwalnya sudah dibuat namun akun Aslab-nya belum tertaut/dalam pencocokan. Silakan buat akun Aslab di menu <a href="/laboran/akun" class="alert-link">Kelola Akun</a>.
+            </div>
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+            <span>{{ $errors->first() }}</span>
         </div>
     @endif
 
@@ -49,17 +79,17 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <div>
                 <h6 class="fw-bold text-dark mb-0">Import Jadwal Resmi (Excel)</h6>
-                <small class="text-secondary">Otomatis membuat jadwal, kelompok & akun mahasiswa.</small>
+                <small class="text-secondary">Membuat jadwal & kelompok serta mencocokkan akun Aslab yang sudah terdaftar.</small>
             </div>
-            <a href="/laboran/jadwal/tambah" class="btn btn-primary btn-sm fw-semibold px-3">
+            <a href="/laboran/jadwal/tambah" class="btn btn-primary btn-sm fw-semibold px-3 flex-shrink-0">
                 <i class="bi bi-plus-lg me-1"></i> Tambah Manual
             </a>
         </div>
 
-        <form action="#" method="POST" enctype="multipart/form-data" class="row g-2 align-items-center">
+        <form action="{{ route('laboran.jadwal.import') }}" method="POST" enctype="multipart/form-data" class="row g-2 align-items-center">
             @csrf
             <div class="col-12 col-md-8">
-                <input type="file" name="file_excel" class="form-control" accept=".xlsx,.xls,.csv" required>
+                <input type="file" name="file_jadwal" class="form-control" accept=".xlsx,.xls,.csv,.txt" required>
             </div>
             <div class="col-12 col-md-4">
                 <button type="submit" class="btn btn-success w-100 fw-semibold">
@@ -81,16 +111,18 @@
                 <label for="filterMatkul" class="form-label small fw-semibold text-secondary mb-1">Mata Praktikum</label>
                 <select id="filterMatkul" class="form-select form-select-sm">
                     <option value="all">Semua Mata Praktikum</option>
-                    <option value="Algoritma dan Pemrograman">Algoritma dan Pemrograman</option>
-                    <option value="Basis Data">Basis Data</option>
+                    @foreach ($daftarPraktikum as $p)
+                        <option value="{{ $p->nama_praktikum }}">{{ $p->nama_praktikum }}</option>
+                    @endforeach
                 </select>
             </div>
             <div class="col-12 col-md-6">
                 <label for="filterKelompok" class="form-label small fw-semibold text-secondary mb-1">Kelompok</label>
                 <select id="filterKelompok" class="form-select form-select-sm">
                     <option value="all">Semua Kelompok</option>
-                    <option value="Kelompok 1">Kelompok 1</option>
-                    <option value="Kelompok 2">Kelompok 2</option>
+                    @foreach ($semuaKelompok as $namaKel)
+                        <option value="{{ $namaKel }}">{{ $namaKel }}</option>
+                    @endforeach
                 </select>
             </div>
         </div>
@@ -98,121 +130,70 @@
 
     <!-- 3. DAFTAR JADWAL TERKELOMPOK PER MATA PRAKTIKUM -->
     <div id="daftarJadwalWrapper">
-        <!-- GRUP MATA PRAKTIKUM 1 -->
-        <div class="matkul-group mb-4" data-matkul="Algoritma dan Pemrograman">
-            <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
-                <span class="bg-primary text-white rounded-2 px-2 py-1 small">
-                    <i class="bi bi-journal-code"></i>
-                </span>
-                <h6 class="fw-bold text-dark mb-0">Algoritma dan Pemrograman</h6>
-            </div>
-
-            <div class="row g-3">
-                <!-- Kartu Kelompok 1 -->
-                <div class="col-12 col-md-6 kelompok-item" data-kelompok="Kelompok 1">
-                    <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
-                        <div>
-                            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                                <div class="d-flex align-items-center gap-1 flex-wrap">
-                                    <span class="badge bg-warning-subtle text-dark fw-semibold px-2 py-1">Kelompok 1</span>
-                                    <span class="badge bg-primary-subtle text-primary">Kelas 1/A1</span>
-                                </div>
-                                <div class="d-flex align-items-center gap-1">
-                                    <a href="/laboran/jadwal/tambah" class="btn btn-light border btn-sm py-0 px-2 text-primary" title="Edit Jadwal">
-                                        <i class="bi bi-pencil" style="font-size: 0.78rem;"></i>
-                                    </a>
-                                    <button type="button" class="btn btn-light border btn-sm py-0 px-2 text-danger" title="Hapus Jadwal" onclick="return confirm('Hapus jadwal kelompok ini?')">
-                                        <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="small text-secondary mb-3">
-                                <i class="bi bi-person-badge me-1 text-primary"></i>Aslab: <strong class="text-dark">Aira Diandra Z.</strong>
-                            </div>
-                        </div>
-                        <div class="pt-2 border-top d-flex justify-content-between align-items-center">
-                            <small class="text-muted"><i class="bi bi-people me-1"></i>12 Praktikan</small>
-                            <a href="/laboran/jadwal/detail" class="btn btn-outline-primary btn-sm fw-semibold px-3">
-                                Detail <i class="bi bi-arrow-right ms-1"></i>
-                            </a>
-                        </div>
-                    </div>
+        @forelse ($daftarPraktikum as $p)
+            <div class="matkul-group mb-4" data-matkul="{{ $p->nama_praktikum }}">
+                <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
+                    <span class="bg-primary text-white rounded-2 px-2 py-1 small">
+                        <i class="bi bi-journal-code"></i>
+                    </span>
+                    <h6 class="fw-bold text-dark mb-0">{{ $p->nama_praktikum }}</h6>
                 </div>
 
-                <!-- Kartu Kelompok 2 -->
-                <div class="col-12 col-md-6 kelompok-item" data-kelompok="Kelompok 2">
-                    <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
-                        <div>
-                            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                                <div class="d-flex align-items-center gap-1 flex-wrap">
-                                    <span class="badge bg-warning-subtle text-dark fw-semibold px-2 py-1">Kelompok 2</span>
-                                    <span class="badge bg-primary-subtle text-primary">Kelas 1/A1</span>
+                <div class="row g-3">
+                    @forelse ($p->kelompoks as $kel)
+                        <div class="col-12 col-md-6 kelompok-item" data-kelompok="{{ $kel->nama_kelompok }}">
+                            <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                                        <div class="d-flex align-items-center gap-1 flex-wrap">
+                                            <span class="badge bg-warning-subtle text-dark fw-semibold px-2 py-1">{{ $kel->nama_kelompok }}</span>
+                                            <span class="badge bg-primary-subtle text-primary">{{ $p->tahun_ajaran }}</span>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+                                            <a href="{{ route('laboran.jadwal.edit', $kel->id) }}" class="btn btn-light btn-sm border text-primary" title="Edit">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            <form action="{{ route('laboran.jadwal.hapus', $kel->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Hapus jadwal {{ $kel->nama_kelompok }}?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-light border btn-sm py-0 px-2 text-danger" title="Hapus Jadwal">
+                                                    <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                    <div class="small text-secondary mb-3 d-flex flex-wrap align-items-center gap-1">
+                                        <i class="bi bi-person-badge me-1 text-primary"></i>
+                                        <span>Aslab:</span>
+                                        @if ($kel->aslab)
+                                            <strong class="text-dark">{{ $kel->aslab->name }}</strong>
+                                        @else
+                                            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">
+                                                <i class="bi bi-hourglass-split me-1"></i> Dalam Pencocokan Akun Aslab
+                                            </span>
+                                        @endif
+                                    </div>
                                 </div>
-                                <div class="d-flex align-items-center gap-1">
-                                    <a href="/laboran/jadwal/tambah" class="btn btn-light border btn-sm py-0 px-2 text-primary" title="Edit Jadwal">
-                                        <i class="bi bi-pencil" style="font-size: 0.78rem;"></i>
+                                <div class="pt-2 border-top d-flex justify-content-between align-items-center">
+                                    <small class="text-muted"><i class="bi bi-people me-1"></i>{{ $kel->anggota->count() }} Praktikan</small>
+                                    <a href="/laboran/jadwal/detail?kelompok_id={{ $kel->id }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 flex-shrink-0">
+                                        Detail <i class="bi bi-arrow-right ms-1"></i>
                                     </a>
-                                    <button type="button" class="btn btn-light border btn-sm py-0 px-2 text-danger" title="Hapus Jadwal" onclick="return confirm('Hapus jadwal kelompok ini?')">
-                                        <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
-                                    </button>
                                 </div>
                             </div>
-                            <div class="small text-secondary mb-3">
-                                <i class="bi bi-person-badge me-1 text-primary"></i>Aslab: <strong class="text-dark">M Ubaidillah Dahlan</strong>
-                            </div>
                         </div>
-                        <div class="pt-2 border-top d-flex justify-content-between align-items-center">
-                            <small class="text-muted"><i class="bi bi-people me-1"></i>12 Praktikan</small>
-                            <a href="/laboran/jadwal/detail" class="btn btn-outline-primary btn-sm fw-semibold px-3">
-                                Detail <i class="bi bi-arrow-right ms-1"></i>
-                            </a>
+                    @empty
+                        <div class="col-12">
+                            <div class="card-simprak p-3 text-secondary small">Belum ada kelompok terdaftar pada mata praktikum ini.</div>
                         </div>
-                    </div>
+                    @endforelse
                 </div>
             </div>
-        </div>
-
-        <!-- GRUP MATA PRAKTIKUM 2 -->
-        <div class="matkul-group mb-4" data-matkul="Basis Data">
-            <div class="d-flex align-items-center gap-2 mb-3 pb-2 border-bottom">
-                <span class="bg-primary text-white rounded-2 px-2 py-1 small">
-                    <i class="bi bi-database"></i>
-                </span>
-                <h6 class="fw-bold text-dark mb-0">Basis Data</h6>
+        @empty
+            <div class="card-simprak p-4 text-center text-secondary small">
+                Belum ada jadwal praktikum. Silakan upload file Excel/CSV atau klik <strong>Tambah Manual</strong>.
             </div>
-
-            <div class="row g-3">
-                <div class="col-12 col-md-6 kelompok-item" data-kelompok="Kelompok 1">
-                    <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
-                        <div>
-                            <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                                <div class="d-flex align-items-center gap-1 flex-wrap">
-                                    <span class="badge bg-warning-subtle text-dark fw-semibold px-2 py-1">Kelompok 1</span>
-                                    <span class="badge bg-primary-subtle text-primary">Kelas 3/A2</span>
-                                </div>
-                                <div class="d-flex align-items-center gap-1">
-                                    <a href="/laboran/jadwal/tambah" class="btn btn-light border btn-sm py-0 px-2 text-primary" title="Edit Jadwal">
-                                        <i class="bi bi-pencil" style="font-size: 0.78rem;"></i>
-                                    </a>
-                                    <button type="button" class="btn btn-light border btn-sm py-0 px-2 text-danger" title="Hapus Jadwal" onclick="return confirm('Hapus jadwal kelompok ini?')">
-                                        <i class="bi bi-trash" style="font-size: 0.78rem;"></i>
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="small text-secondary mb-3">
-                                <i class="bi bi-person-badge me-1 text-primary"></i>Aslab: <strong class="text-dark">M. Rafi Abiyu</strong>
-                            </div>
-                        </div>
-                        <div class="pt-2 border-top d-flex justify-content-between align-items-center">
-                            <small class="text-muted"><i class="bi bi-people me-1"></i>10 Praktikan</small>
-                            <a href="/laboran/jadwal/detail" class="btn btn-outline-primary btn-sm fw-semibold px-3">
-                                Detail <i class="bi bi-arrow-right ms-1"></i>
-                            </a>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        @endforelse
     </div>
 
     <script>

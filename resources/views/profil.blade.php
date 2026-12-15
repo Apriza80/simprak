@@ -38,8 +38,19 @@
 
 @section('content')
     @php
-        $role = Auth::user()->role ?? 'laboran';
+        $user = Auth::user();
+        $role = $user->role ?? 'laboran';
         $dashboardUrl = '/' . $role;
+        $namaUser = $user->name ?? 'Admin Laboran';
+        $parts = preg_split('/\s+/', trim($namaUser));
+        $inisialUser = strtoupper(substr($parts[0] ?? 'L', 0, 1) . substr($parts[1] ?? ($parts[0] ?? 'B'), 0, 1));
+        $fotoUrl = (!empty($user->foto_profil)) ? asset('storage/' . $user->foto_profil) : '';
+        $actionProfil = \Illuminate\Support\Facades\Route::has('profil.update')
+            ? route('profil.update')
+            : url('/profil/update');
+        $actionPassword = \Illuminate\Support\Facades\Route::has('profil.password')
+            ? route('profil.password')
+            : url('/profil/password');
     @endphp
 
     <!-- Tombol Kembali (Selalu tampil baik sebelum maupun sesudah simpan profil) -->
@@ -51,8 +62,15 @@
 
     @if (session('success'))
         <div class="alert alert-success py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
-            <i class="bi bi-check-circle-fill"></i>
+            <i class="bi bi-check-circle-fill flex-shrink-0"></i>
             <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="alert alert-danger py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
+            <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
+            <span>{{ $errors->first() }}</span>
         </div>
     @endif
 
@@ -63,18 +81,18 @@
                 <h6 class="fw-bold text-dark mb-1">Informasi Profil</h6>
                 <p class="text-secondary small mb-4">Perbarui foto profil dan nomor WhatsApp aktif Anda.</p>
 
-                <form action="/profil/update-demo" method="POST" enctype="multipart/form-data">
+                <form action="{{ $actionProfil }}" method="POST" enctype="multipart/form-data">
                     @csrf
 
                     <!-- Foto Profil + Pratinjau Instan -->
                     <div class="d-flex align-items-center gap-3 pb-4 mb-4 border-bottom">
                         <div class="rounded-circle bg-primary-subtle text-primary fw-bold d-flex align-items-center justify-content-center border overflow-hidden flex-shrink-0"
                              style="width: 72px; height: 72px; font-size: 1.4rem;">
-                            <img id="previewFotoProfil" src="" alt="Foto Profil" class="w-100 h-100 object-fit-cover d-none">
-                            <span id="inisialProfil">LB</span>
+                            <img id="previewFotoProfil" src="{{ $fotoUrl }}" alt="Foto Profil" class="w-100 h-100 object-fit-cover {{ $fotoUrl ? '' : 'd-none' }}">
+                            <span id="inisialProfil" class="{{ $fotoUrl ? 'd-none' : '' }}">{{ $inisialUser }}</span>
                         </div>
 
-                        <div>
+                        <div class="min-w-0">
                             <label class="btn btn-outline-primary btn-sm fw-semibold mb-1">
                                 <i class="bi bi-camera me-1"></i> Pilih Foto Profil
                                 <input type="file" name="foto_profil" accept="image/*" class="d-none" onchange="previewAvatar(this)">
@@ -87,19 +105,19 @@
                     <div class="row g-3 small">
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-semibold text-secondary">Nama Lengkap</label>
-                            <input type="text" class="form-control bg-light" value="{{ Auth::user()->name ?? 'Admin Laboran' }}" readonly>
+                            <input type="text" class="form-control bg-light" value="{{ $namaUser }}" readonly>
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-semibold text-secondary">NIP / NIM</label>
-                            <input type="text" class="form-control bg-light" value="{{ Auth::user()->nim ?? '199408122020' }}" readonly>
+                            <input type="text" class="form-control bg-light" value="{{ $user->nim_nip ?? '-' }}" readonly>
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-semibold text-dark">Nomor WhatsApp</label>
-                            <input type="text" name="no_wa" class="form-control" placeholder="+62 857-xxxx-xxxx" value="+62 857-2296-0077">
+                            <input type="text" name="no_wa" class="form-control" placeholder="+62 857-xxxx-xxxx" value="{{ old('no_wa', $user->no_hp ?? '') }}">
                         </div>
                         <div class="col-12 col-md-6">
                             <label class="form-label fw-semibold text-dark">Email</label>
-                            <input type="email" name="email" class="form-control" placeholder="laboran@umsida.ac.id" value="{{ Auth::user()->email ?? 'laboran@umsida.ac.id' }}">
+                            <input type="email" name="email" class="form-control" placeholder="laboran@umsida.ac.id" value="{{ old('email', $user->email ?? '') }}">
                         </div>
 
                         <div class="col-12 pt-2">
@@ -118,7 +136,7 @@
                 <h6 class="fw-bold text-dark mb-1">Keamanan Akun</h6>
                 <p class="text-secondary small mb-4">Ganti password secara berkala untuk menjaga keamanan akun.</p>
 
-                <form action="/profil/password-demo" method="POST" autocomplete="off" class="small">
+                <form action="{{ $actionPassword }}" method="POST" autocomplete="off" class="small">
                     @csrf
                     <div class="mb-3">
                         <label class="form-label fw-semibold text-dark">Password Saat Ini</label>
@@ -126,11 +144,11 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-semibold text-dark">Password Baru</label>
-                        <input type="password" name="new_password" class="form-control" autocomplete="new-password" placeholder="Minimal 8 karakter" required>
+                        <input type="password" name="new_password" class="form-control" autocomplete="new-password" placeholder="Minimal 8 karakter" minlength="8" required>
                     </div>
                     <div class="mb-4">
                         <label class="form-label fw-semibold text-dark">Konfirmasi Password Baru</label>
-                        <input type="password" name="new_password_confirmation" class="form-control" autocomplete="new-password" placeholder="Ulangi password baru" required>
+                        <input type="password" name="new_password_confirmation" class="form-control" autocomplete="new-password" placeholder="Ulangi password baru" minlength="8" required>
                     </div>
 
                     <button type="submit" class="btn btn-dark btn-sm fw-semibold w-100 py-2">

@@ -37,6 +37,16 @@
 @endsection
 
 @section('content')
+    @php
+        $daftarAslab = ($aslabs ?? \App\Models\User::where('role', 'aslab')
+            ->withCount('kelompokAslab')
+            ->with(['kelompokAslab.praktikum', 'kelompokAslab.anggota'])
+            ->get())->loadMissing(['kelompokAslab.praktikum', 'kelompokAslab.anggota']);
+
+        $semuaKelompokIds = $daftarAslab->flatMap(fn ($a) => $a->kelompokAslab->pluck('id'))->unique();
+        $semuaLaporanAslab = \App\Models\PengumpulanLaporan::whereIn('kelompok_id', $semuaKelompokIds)->get();
+    @endphp
+
     <!-- Pencarian Ringkas -->
     <div class="card-simprak p-3 mb-4">
         <div class="row g-2 align-items-center">
@@ -44,117 +54,91 @@
                 <input type="text" id="cariAslab" class="form-control form-control-sm" placeholder="Cari nama atau NIM Aslab...">
             </div>
             <div class="col-12 col-md-4 text-md-end">
-                <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill">6 Aslab Aktif</span>
+                <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill">{{ $daftarAslab->count() }} Aslab Aktif</span>
             </div>
         </div>
     </div>
 
     <!-- Daftar Aslab (1 Kartu = 1 Aslab, Ringkas & Bersih) -->
     <div class="row g-3" id="daftarAslabWrapper">
-        <!-- Aslab 1 -->
-        <div class="col-12 col-md-6 col-lg-4 aslab-card">
-            <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                        <h6 class="fw-bold text-dark mb-0">Aira Diandra Zanazubir M.</h6>
-                        <span class="badge bg-success-subtle text-success">83%</span>
-                    </div>
-                    <div class="text-muted small mb-3">231080200014</div>
+        @forelse ($daftarAslab as $aslab)
+            @php
+                $kelompokAmpu = $aslab->kelompokAslab ?? collect();
+                $jumlahKelompok = $kelompokAmpu->count();
+                $jumlahMatkul = $kelompokAmpu->pluck('praktikum_id')->filter()->unique()->count();
 
-                    <div class="d-flex flex-wrap gap-1 mb-3">
-                        <span class="badge bg-light text-dark border fw-medium">2 Mata Praktikum</span>
-                        <span class="badge bg-primary-subtle text-primary fw-medium">3 Kelompok</span>
-                    </div>
+                // Samakan satuan hitungan per entri anggota pada tiap kelompok yang diampu
+                $semuaSlotAnggota = $kelompokAmpu->flatMap(fn ($k) => $k->anggota->map(function ($m) use ($k) {
+                    return [
+                        'kelompok_id' => $k->id,
+                        'mahasiswa_id' => $m->id,
+                    ];
+                }));
 
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between small mb-1">
-                            <span class="text-secondary">Total Diperiksa</span>
-                            <span class="fw-semibold text-dark">30 / 36 Mhs</span>
+                $totalTarget = $semuaSlotAnggota->count();
+                $kelIds = $kelompokAmpu->pluck('id');
+                $lapKel = $semuaLaporanAslab->whereIn('kelompok_id', $kelIds);
+
+                $sudahDicek = $semuaSlotAnggota->filter(function ($slot) use ($lapKel) {
+                    $lap = $lapKel
+                        ->where('kelompok_id', $slot['kelompok_id'])
+                        ->where('mahasiswa_id', $slot['mahasiswa_id'])
+                        ->first();
+                    return $lap && !is_null($lap->seen_by_aslab_at);
+                })->count();
+
+                $persen = $totalTarget > 0 ? min(100, (int) round(($sudahDicek / $totalTarget) * 100)) : 0;
+                $sisaBelumDicek = max(0, $totalTarget - $sudahDicek);
+
+                $badgePersenClass = $persen >= 75 ? 'bg-success-subtle text-success' : 'bg-warning-subtle text-warning-emphasis';
+                $barClass = $persen >= 75 ? 'bg-success' : 'bg-warning';
+            @endphp
+            <div class="col-12 col-md-6 col-lg-4 aslab-card">
+                <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <h6 class="fw-bold text-dark mb-0">{{ $aslab->name }}</h6>
+                            <span class="badge {{ $badgePersenClass }}">{{ $persen }}%</span>
                         </div>
-                        <div class="progress" style="height: 6px;">
-                            <div class="progress-bar bg-success" style="width: 83%"></div>
+                        <div class="text-muted small mb-3">{{ $aslab->nim_nip }}</div>
+
+                        <div class="d-flex flex-wrap gap-1 mb-3">
+                            <span class="badge bg-light text-dark border fw-medium">{{ $jumlahMatkul }} Mata Praktikum</span>
+                            <span class="badge bg-primary-subtle text-primary fw-medium">{{ $jumlahKelompok }} Kelompok</span>
                         </div>
-                    </div>
-                </div>
 
-                <div class="pt-2 border-top d-flex justify-content-between align-items-center">
-                    <small class="text-warning-emphasis fw-medium">6 belum dicek</small>
-                    <a href="/laboran/kinerja-aslab/detail" class="btn btn-outline-primary btn-sm fw-semibold px-3">
-                        Detail <i class="bi bi-arrow-right ms-1"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Aslab 2 -->
-        <div class="col-12 col-md-6 col-lg-4 aslab-card">
-            <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                        <h6 class="fw-bold text-dark mb-0">M Ubaidillah Dahlan</h6>
-                        <span class="badge bg-warning-subtle text-warning-emphasis">50%</span>
-                    </div>
-                    <div class="text-muted small mb-3">231080200042</div>
-
-                    <div class="d-flex flex-wrap gap-1 mb-3">
-                        <span class="badge bg-light text-dark border fw-medium">1 Mata Praktikum</span>
-                        <span class="badge bg-primary-subtle text-primary fw-medium">2 Kelompok</span>
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between small mb-1">
-                            <span class="text-secondary">Total Diperiksa</span>
-                            <span class="fw-semibold text-dark">12 / 24 Mhs</span>
-                        </div>
-                        <div class="progress" style="height: 6px;">
-                            <div class="progress-bar bg-warning" style="width: 50%"></div>
+                        <div class="mb-3">
+                            <div class="d-flex justify-content-between small mb-1">
+                                <span class="text-secondary">Total Diperiksa</span>
+                                <span class="fw-semibold text-dark">{{ $sudahDicek }} / {{ $totalTarget }} Mhs</span>
+                            </div>
+                            <div class="progress" style="height: 6px;">
+                                <div class="progress-bar {{ $barClass }}" style="width: {{ $persen }}%"></div>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <div class="pt-2 border-top d-flex justify-content-between align-items-center">
-                    <small class="text-danger fw-medium">12 belum dicek</small>
-                    <a href="/laboran/kinerja-aslab/detail" class="btn btn-outline-primary btn-sm fw-semibold px-3">
-                        Detail <i class="bi bi-arrow-right ms-1"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Aslab 3 -->
-        <div class="col-12 col-md-6 col-lg-4 aslab-card">
-            <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                        <h6 class="fw-bold text-dark mb-0">M. Rafi Abiyu</h6>
-                        <span class="badge bg-success-subtle text-success">100%</span>
+                    <div class="pt-2 border-top d-flex justify-content-between align-items-center gap-2">
+                        @if ($sisaBelumDicek === 0 && $totalTarget > 0)
+                            <small class="text-success fw-medium">Semua selesai</small>
+                        @elseif ($sisaBelumDicek > 6)
+                            <small class="text-danger fw-medium">{{ $sisaBelumDicek }} belum dicek</small>
+                        @else
+                            <small class="text-warning-emphasis fw-medium">{{ $sisaBelumDicek }} belum dicek</small>
+                        @endif
+                        <a href="/laboran/kinerja-aslab/detail?aslab_id={{ $aslab->id }}" class="btn btn-outline-primary btn-sm fw-semibold px-3">
+                            Detail <i class="bi bi-arrow-right ms-1"></i>
+                        </a>
                     </div>
-                    <div class="text-muted small mb-3">241080200135</div>
-
-                    <div class="d-flex flex-wrap gap-1 mb-3">
-                        <span class="badge bg-light text-dark border fw-medium">2 Mata Praktikum</span>
-                        <span class="badge bg-primary-subtle text-primary fw-medium">2 Kelompok</span>
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="d-flex justify-content-between small mb-1">
-                            <span class="text-secondary">Total Diperiksa</span>
-                            <span class="fw-semibold text-dark">22 / 22 Mhs</span>
-                        </div>
-                        <div class="progress" style="height: 6px;">
-                            <div class="progress-bar bg-success" style="width: 100%"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pt-2 border-top d-flex justify-content-between align-items-center">
-                    <small class="text-success fw-medium">Semua selesai</small>
-                    <a href="/laboran/kinerja-aslab/detail" class="btn btn-outline-primary btn-sm fw-semibold px-3">
-                        Detail <i class="bi bi-arrow-right ms-1"></i>
-                    </a>
                 </div>
             </div>
-        </div>
+        @empty
+            <div class="col-12">
+                <div class="card-simprak p-4 text-center text-secondary small">
+                    Belum ada data Aslab terdaftar.
+                </div>
+            </div>
+        @endforelse
     </div>
 
     <script>

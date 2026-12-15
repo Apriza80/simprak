@@ -49,8 +49,8 @@
                 <span class="badge bg-primary-subtle text-primary p-2 rounded-3 mb-2 d-inline-block">
                     <i class="bi bi-calendar-check fs-5"></i>
                 </span>
-                <h4 class="fw-bold mb-0">6</h4>
-                <small class="text-muted">Jadwal Kelompok</small>
+                <h4 class="fw-bold mb-0">{{ $totalKelompok ?? 0 }}</h4>
+                <small class="text-muted d-block text-truncate">Jadwal Kelompok</small>
             </div>
         </div>
         <div class="col-6 col-lg-3">
@@ -58,8 +58,8 @@
                 <span class="badge bg-success-subtle text-success p-2 rounded-3 mb-2 d-inline-block">
                     <i class="bi bi-person-badge fs-5"></i>
                 </span>
-                <h4 class="fw-bold mb-0">6</h4>
-                <small class="text-muted">Aslab Aktif</small>
+                <h4 class="fw-bold mb-0">{{ $totalAslab ?? 0 }}</h4>
+                <small class="text-muted d-block text-truncate">Aslab Aktif</small>
             </div>
         </div>
         <div class="col-6 col-lg-3">
@@ -67,8 +67,8 @@
                 <span class="badge bg-warning-subtle text-warning p-2 rounded-3 mb-2 d-inline-block">
                     <i class="bi bi-arrow-left-right fs-5"></i>
                 </span>
-                <h4 class="fw-bold text-warning mb-0">2</h4>
-                <small class="text-muted">Pindah Kelompok</small>
+                <h4 class="fw-bold text-warning mb-0">{{ $menungguPindah ?? 0 }}</h4>
+                <small class="text-muted d-block text-truncate">Pindah Kelompok</small>
             </div>
         </div>
         <div class="col-6 col-lg-3">
@@ -76,8 +76,8 @@
                 <span class="badge bg-info-subtle text-info p-2 rounded-3 mb-2 d-inline-block">
                     <i class="bi bi-chat-dots fs-5"></i>
                 </span>
-                <h4 class="fw-bold mb-0">5</h4>
-                <small class="text-muted">Kritik & Saran</small>
+                <h4 class="fw-bold mb-0">{{ \App\Models\KritikSaran::count() }}</h4>
+                <small class="text-muted d-block text-truncate">Kritik & Saran</small>
             </div>
         </div>
     </div>
@@ -88,37 +88,37 @@
         <div class="row g-2 g-md-3">
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="/laboran/jadwal" class="btn btn-light border w-100 text-start p-3 rounded-3 d-flex align-items-center gap-3">
-                    <i class="bi bi-file-earmark-excel text-success fs-4"></i>
-                    <div>
-                        <div class="fw-semibold small text-dark">Jadwal & Import</div>
-                        <div class="text-muted" style="font-size: 0.75rem;">Upload Excel & kelola</div>
+                    <i class="bi bi-file-earmark-excel text-success fs-4 flex-shrink-0"></i>
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="fw-semibold small text-dark text-truncate">Jadwal & Import</div>
+                        <div class="text-muted text-truncate" style="font-size: 0.75rem;">Upload Excel & kelola</div>
                     </div>
                 </a>
             </div>
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="/laboran/kinerja-aslab" class="btn btn-light border w-100 text-start p-3 rounded-3 d-flex align-items-center gap-3">
-                    <i class="bi bi-bar-chart-line text-primary fs-4"></i>
-                    <div>
-                        <div class="fw-semibold small text-dark">Kinerja Aslab</div>
-                        <div class="text-muted" style="font-size: 0.75rem;">Cek progres praktikan</div>
+                    <i class="bi bi-bar-chart-line text-primary fs-4 flex-shrink-0"></i>
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="fw-semibold small text-dark text-truncate">Kinerja Aslab</div>
+                        <div class="text-muted text-truncate" style="font-size: 0.75rem;">Cek progres praktikan</div>
                     </div>
                 </a>
             </div>
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="/laboran/pindah" class="btn btn-light border w-100 text-start p-3 rounded-3 d-flex align-items-center gap-3">
-                    <i class="bi bi-check2-square text-warning fs-4"></i>
-                    <div>
-                        <div class="fw-semibold small text-dark">Pindah Kelompok</div>
-                        <div class="text-muted" style="font-size: 0.75rem;">2 permohonan baru</div>
+                    <i class="bi bi-check2-square text-warning fs-4 flex-shrink-0"></i>
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="fw-semibold small text-dark text-truncate">Pindah Kelompok</div>
+                        <div class="text-muted text-truncate" style="font-size: 0.75rem;">{{ $menungguPindah ?? 0 }} permohonan baru</div>
                     </div>
                 </a>
             </div>
             <div class="col-12 col-sm-6 col-lg-3">
                 <a href="/laboran/akun" class="btn btn-light border w-100 text-start p-3 rounded-3 d-flex align-items-center gap-3">
-                    <i class="bi bi-person-gear text-info fs-4"></i>
-                    <div>
-                        <div class="fw-semibold small text-dark">Kelola Akun</div>
-                        <div class="text-muted" style="font-size: 0.75rem;">Dosen, Aslab & Mhs</div>
+                    <i class="bi bi-person-gear text-info fs-4 flex-shrink-0"></i>
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="fw-semibold small text-dark text-truncate">Kelola Akun</div>
+                        <div class="text-muted text-truncate" style="font-size: 0.75rem;">Dosen, Aslab & Mhs</div>
                     </div>
                 </a>
             </div>

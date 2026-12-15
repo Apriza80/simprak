@@ -31,5 +31,16 @@ class DatabaseSeeder extends Seeder
             'is_password_changed' => false,
             'password' => Hash::make('241080200065'),
         ]);
+
+        // 3. Akun Contoh Aslab (Password default = NIM, wajib ganti password saat login pertama)
+        User::create([
+            'nim_nip' => '231080200018',
+            'name' => 'Aira Diandra Zanazubir M.',
+            'email' => null,
+            'no_hp' => '081234567890',
+            'role' => 'aslab',
+            'is_password_changed' => false,
+            'password' => Hash::make('231080200018'),
+        ]);
     }
 }

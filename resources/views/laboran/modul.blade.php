@@ -37,6 +37,18 @@
 @endsection
 
 @section('content')
+    @php
+        $daftarSesi = ($sesis ?? \App\Models\SesiPraktikum::with('praktikum')->orderByDesc('id')->get())
+            ->filter(fn ($s) => !empty($s->file_modul))
+            ->values();
+
+        $matkulTersedia = $daftarSesi
+            ->map(fn ($s) => $s->praktikum->nama_praktikum ?? null)
+            ->filter()
+            ->unique()
+            ->values();
+    @endphp
+
     @if (session('success'))
         <div class="alert alert-success py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
             <i class="bi bi-check-circle-fill"></i>
@@ -62,9 +74,9 @@
             <div style="width: 100%; max-width: 280px;">
                 <select id="filterMatkulModul" class="form-select form-select-sm">
                     <option value="all">Semua Mata Praktikum</option>
-                    <option value="Algoritma & Pemrograman">Algoritma & Pemrograman</option>
-                    <option value="Basis Data">Basis Data</option>
-                    <option value="Jaringan Komputer">Jaringan Komputer</option>
+                    @foreach ($matkulTersedia as $matkul)
+                        <option value="{{ $matkul }}">{{ $matkul }}</option>
+                    @endforeach
                 </select>
             </div>
 
@@ -75,101 +87,53 @@
 
         <!-- Baris Daftar File Modul -->
         <div class="list-group list-group-flush" id="daftarModulList">
-            <!-- Modul 1 -->
-            <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 modul-row" data-matkul="Algoritma & Pemrograman">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-3 bg-danger-subtle text-danger d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px;">
-                        <i class="bi bi-file-earmark-pdf-fill fs-5"></i>
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-bold text-dark small">Modul Algoritma & Pemrograman 1 - 3</span>
-                            <span class="badge bg-primary-subtle text-primary" style="font-size: 0.7rem;">Sesi 1</span>
+            @forelse ($daftarSesi as $sesi)
+                @php
+                    $namaMatkul = $sesi->praktikum->nama_praktikum ?? 'Praktikum';
+                    $ext = strtoupper(pathinfo($sesi->file_modul, PATHINFO_EXTENSION) ?: 'PDF');
+                    $fullPath = storage_path('app/public/' . $sesi->file_modul);
+                    $ukuranMb = file_exists($fullPath) ? number_format(filesize($fullPath) / 1048576, 1) . ' MB' : 'File Tersimpan';
+                    $urlFile = asset('storage/' . $sesi->file_modul);
+                    $badgeSesiClass = ($sesi->nomor_sesi ?? 1) == 2
+                        ? 'bg-info-subtle text-info-emphasis'
+                        : 'bg-primary-subtle text-primary';
+                @endphp
+                <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 modul-row" data-matkul="{{ $namaMatkul }}">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="rounded-3 bg-danger-subtle text-danger d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px;">
+                            <i class="bi bi-file-earmark-pdf-fill fs-5"></i>
                         </div>
-                        <div class="text-muted" style="font-size: 0.78rem;">PDF &bull; 2.4 MB &bull; Diunggah 01 Nov 2026</div>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <a href="#" target="_blank" class="btn btn-outline-primary btn-sm fw-medium">
-                        <i class="bi bi-eye me-1"></i> Lihat
-                    </a>
-                    <a href="#" class="btn btn-light border btn-sm text-secondary fw-medium">
-                        <i class="bi bi-download me-1"></i> Unduh
-                    </a>
-                    <form action="/laboran/modul/hapus-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="judul" value="Modul Algoritma & Pemrograman 1 - 3">
-                        <button type="submit" class="btn btn-light border btn-sm text-danger" title="Hapus Modul" onclick="return confirm('Hapus file modul ini?')">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Modul 2 -->
-            <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 modul-row" data-matkul="Algoritma & Pemrograman">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-3 bg-danger-subtle text-danger d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px;">
-                        <i class="bi bi-file-earmark-pdf-fill fs-5"></i>
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-bold text-dark small">Modul Algoritma & Pemrograman 4 - 6</span>
-                            <span class="badge bg-info-subtle text-info-emphasis" style="font-size: 0.7rem;">Sesi 2</span>
+                        <div>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="fw-bold text-dark small">{{ $sesi->judul_sesi }}</span>
+                                <span class="badge {{ $badgeSesiClass }}" style="font-size: 0.7rem;">Sesi {{ $sesi->nomor_sesi ?? 1 }}</span>
+                            </div>
+                            <div class="text-muted" style="font-size: 0.78rem;">
+                                {{ $namaMatkul }} &bull; {{ $ext }} &bull; {{ $ukuranMb }} &bull; Diperbarui {{ $sesi->updated_at ? $sesi->updated_at->format('d M Y') : '-' }}
+                            </div>
                         </div>
-                        <div class="text-muted" style="font-size: 0.78rem;">PDF &bull; 2.1 MB &bull; Diunggah 15 Des 2026</div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        <a href="{{ $urlFile }}" target="_blank" class="btn btn-outline-primary btn-sm fw-medium">
+                            <i class="bi bi-eye me-1"></i> Lihat
+                        </a>
+                        <a href="{{ $urlFile }}" download class="btn btn-light border btn-sm text-secondary fw-medium">
+                            <i class="bi bi-download me-1"></i> Unduh
+                        </a>
+                        <form action="{{ route('laboran.modul.hapus', $sesi->id) }}" method="POST" class="m-0">
+                            @csrf
+                            <button type="submit" class="btn btn-light border btn-sm text-danger" title="Hapus Modul" onclick="return confirm('Hapus file modul ini?')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
                     </div>
                 </div>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <a href="#" target="_blank" class="btn btn-outline-primary btn-sm fw-medium">
-                        <i class="bi bi-eye me-1"></i> Lihat
-                    </a>
-                    <a href="#" class="btn btn-light border btn-sm text-secondary fw-medium">
-                        <i class="bi bi-download me-1"></i> Unduh
-                    </a>
-                    <form action="/laboran/modul/hapus-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="judul" value="Modul Algoritma & Pemrograman 4 - 6">
-                        <button type="submit" class="btn btn-light border btn-sm text-danger" title="Hapus Modul" onclick="return confirm('Hapus file modul ini?')">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </form>
+            @empty
+                <div class="list-group-item p-4 text-center text-secondary small">
+                    Belum ada file modul yang diunggah. Klik <strong>Upload Modul</strong> untuk menambahkan.
                 </div>
-            </div>
-
-            <!-- Modul 3 -->
-            <div class="list-group-item p-3 d-flex flex-wrap justify-content-between align-items-center gap-3 modul-row" data-matkul="Basis Data">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="rounded-3 bg-danger-subtle text-danger d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px;">
-                        <i class="bi bi-file-earmark-pdf-fill fs-5"></i>
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <span class="fw-bold text-dark small">Modul Basis Data 1 - 3</span>
-                            <span class="badge bg-primary-subtle text-primary" style="font-size: 0.7rem;">Sesi 1</span>
-                        </div>
-                        <div class="text-muted" style="font-size: 0.78rem;">PDF &bull; 1.8 MB &bull; Diunggah 02 Nov 2026</div>
-                    </div>
-                </div>
-
-                <div class="d-flex align-items-center gap-2 ms-auto">
-                    <a href="#" target="_blank" class="btn btn-outline-primary btn-sm fw-medium">
-                        <i class="bi bi-eye me-1"></i> Lihat
-                    </a>
-                    <a href="#" class="btn btn-light border btn-sm text-secondary fw-medium">
-                        <i class="bi bi-download me-1"></i> Unduh
-                    </a>
-                    <form action="/laboran/modul/hapus-demo" method="POST" class="m-0">
-                        @csrf
-                        <input type="hidden" name="judul" value="Modul Basis Data 1 - 3">
-                        <button type="submit" class="btn btn-light border btn-sm text-danger" title="Hapus Modul" onclick="return confirm('Hapus file modul ini?')">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </form>
-                </div>
-            </div>
+            @endforelse
         </div>
     </div>
 

@@ -104,15 +104,26 @@
             </div>
 
             @if ($errors->any())
-                <div class="alert alert-danger py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
-                    <i class="bi bi-exclamation-circle-fill"></i>
-                    <span>{{ $errors->first() }}</span>
+                @php
+                    $isDeactivatedError = str_contains(strtolower($errors->first('login_id') ?? $errors->first()), 'dinonaktifkan');
+                @endphp
+                <div class="alert {{ $isDeactivatedError ? 'alert-warning text-dark' : 'alert-danger' }} py-2 px-3 small rounded-3 d-flex align-items-start gap-2 mb-3">
+                    <i class="bi {{ $isDeactivatedError ? 'bi-slash-circle-fill text-warning-emphasis mt-0.5' : 'bi-exclamation-circle-fill mt-0.5' }} flex-shrink-0"></i>
+                    <div>
+                        @if ($isDeactivatedError)
+                            <div class="fw-semibold">Akun sedang dinonaktifkan, hubungi Laboran atau orang terkait.</div>
+                        @else
+                            @foreach ($errors->all() as $error)
+                                <div class="{{ !$loop->last ? 'mb-1' : '' }}">{{ $error }}</div>
+                            @endforeach
+                        @endif
+                    </div>
                 </div>
             @endif
 
             @if (session('status'))
-                <div class="alert alert-success py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
-                    <i class="bi bi-check-circle-fill"></i>
+                <div class="alert alert-success py-2 px-3 small rounded-3 d-flex align-items-start gap-2 mb-3">
+                    <i class="bi bi-check-circle-fill mt-0.5 flex-shrink-0"></i>
                     <span>{{ session('status') }}</span>
                 </div>
             @endif
@@ -123,7 +134,7 @@
                     <label for="login_id" class="form-label fw-semibold small text-dark">NIM / NIP atau Email</label>
                     <div class="input-group">
                         <span class="input-group-text border-end-0"><i class="bi bi-person"></i></span>
-                        <input type="text" id="login_id" name="login_id" value="{{ old('login_id') }}" class="form-control border-start-0 ps-1" placeholder="Contoh: 241080200065" required autofocus>
+                        <input type="text" id="login_id" name="login_id" value="{{ old('login_id') }}" class="form-control border-start-0 ps-1 @error('login_id') is-invalid @enderror" placeholder="Contoh: 241080200065" required autofocus>
                     </div>
                 </div>
 
@@ -131,7 +142,7 @@
                     <label for="password" class="form-label fw-semibold small text-dark">Password</label>
                     <div class="input-group">
                         <span class="input-group-text border-end-0"><i class="bi bi-lock"></i></span>
-                        <input type="password" id="password" name="password" class="form-control border-start-0 border-end-0 ps-1" placeholder="Masukkan password" required>
+                        <input type="password" id="password" name="password" class="form-control border-start-0 border-end-0 ps-1 @error('password') is-invalid @enderror" placeholder="Masukkan password" required>
                         <button class="input-group-text border-start-0 bg-white" type="button" id="togglePassword" aria-label="Tampilkan Password">
                             <i class="bi bi-eye" id="toggleIcon"></i>
                         </button>

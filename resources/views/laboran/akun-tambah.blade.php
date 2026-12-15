@@ -43,55 +43,62 @@
         </a>
     </div>
 
+    @if ($errors->any())
+        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-4 mb-3 small" role="alert">
+            <div class="fw-medium">{{ $errors->first() }}</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+    @endif
+
     <div class="card-simprak p-3 p-md-4" style="max-width: 680px;">
         <div class="border-bottom pb-3 mb-4">
             <h6 class="fw-bold text-dark mb-1">Tambah Akun Dosen / Aslab</h6>
             <p class="text-secondary small mb-0">Daftarkan akun sebelum atau sesudah import jadwal agar otomatis terhubung. Password awal otomatis sama dengan NIP / NIM jika dikosongkan.</p>
         </div>
 
-        <form action="/laboran/akun/simpan-demo" method="POST" autocomplete="off" class="small">
+        <form action="{{ route('laboran.akun.simpan') }}" method="POST" autocomplete="off" class="small">
             @csrf
             <div class="row g-3">
                 <!-- Pilihan Role (Hanya Aslab & Dosen) -->
                 <div class="col-12">
                     <label for="pilihRoleBaru" class="form-label fw-semibold text-dark">Peran (Role)</label>
                     <select id="pilihRoleBaru" name="role" class="form-select fw-medium" required>
-                        <option value="aslab" selected>Asisten Laboratorium (Aslab)</option>
-                        <option value="dosen">Dosen Pengampu</option>
+                        <option value="aslab" {{ old('role', 'aslab') === 'aslab' ? 'selected' : '' }}>Asisten Laboratorium (Aslab)</option>
+                        <option value="dosen" {{ old('role') === 'dosen' ? 'selected' : '' }}>Dosen Pengampu</option>
                     </select>
                 </div>
 
                 <!-- Identitas Nomor Induk (Label berubah otomatis: NIM / NIP) -->
                 <div class="col-12 col-md-6">
                     <label for="inputIdentitas" id="labelIdentitas" class="form-label fw-semibold text-dark">NIM Aslab (Username Login)</label>
-                    <input type="text" id="inputIdentitas" name="nim" class="form-control" autocomplete="new-password" placeholder="Contoh: 231080200014" required>
+                    <input type="text" id="inputIdentitas" name="nim_nip" value="{{ old('nim_nip') }}" class="form-control" autocomplete="new-password" placeholder="Contoh: 231080200014" required>
                 </div>
 
                 <!-- Nama Lengkap -->
                 <div class="col-12 col-md-6">
                     <label for="inputNama" id="labelNama" class="form-label fw-semibold text-dark">Nama Lengkap Aslab</label>
-                    <input type="text" id="inputNama" name="name" class="form-control" placeholder="Contoh: Aira Diandra Zanazubir M." required>
+                    <input type="text" id="inputNama" name="name" value="{{ old('name') }}" class="form-control" placeholder="Contoh: Aira Diandra Zanazubir M." required>
                 </div>
 
                 <!-- FIELD KHUSUS ASLAB -->
                 <div class="col-12 col-md-6 field-role field-aslab">
                     <label class="form-label fw-semibold text-dark">No. WhatsApp Aktif <span class="text-danger">*</span></label>
-                    <input type="text" name="no_wa_aslab" class="form-control" placeholder="+62 857-xxxx-xxxx">
+                    <input type="text" name="no_hp" value="{{ old('no_hp') }}" class="form-control" placeholder="+62 857-xxxx-xxxx">
                     <div class="form-text" style="font-size: 0.72rem;">Dipakai untuk tombol hubungi Aslab pada halaman jadwal.</div>
                 </div>
                 <div class="col-12 col-md-6 field-role field-aslab">
                     <label class="form-label fw-semibold text-dark">Angkatan / Semester (Opsional)</label>
-                    <input type="text" name="angkatan" class="form-control" placeholder="Contoh: 2023 / Semester 5">
+                    <input type="text" name="angkatan" value="{{ old('angkatan') }}" class="form-control" placeholder="Contoh: 2023 / Semester 5">
                 </div>
 
                 <!-- FIELD KHUSUS DOSEN -->
                 <div class="col-12 col-md-6 field-role field-dosen d-none">
                     <label class="form-label fw-semibold text-dark">Email Akademik (Opsional)</label>
-                    <input type="email" name="email_dosen" class="form-control" placeholder="nama@umsida.ac.id">
+                    <input type="email" name="email" value="{{ old('email') }}" class="form-control" placeholder="nama@umsida.ac.id">
                 </div>
                 <div class="col-12 col-md-6 field-role field-dosen d-none">
                     <label class="form-label fw-semibold text-dark">No. WhatsApp (Opsional)</label>
-                    <input type="text" name="no_wa_dosen" class="form-control" placeholder="+62 812-xxxx-xxxx">
+                    <input type="text" name="no_hp_dosen" value="{{ old('no_hp_dosen') }}" class="form-control" placeholder="+62 812-xxxx-xxxx">
                 </div>
 
                 <!-- Password Awal -->

@@ -37,12 +37,23 @@
 @endsection
 
 @section('content')
-    <div class="d-flex justify-content-between align-items-center mb-3">
+    @php
+        $daftarAslab = $aslabs ?? \App\Models\User::where('role', 'aslab')->orderBy('name')->get();
+    @endphp
+
+    <div class="d-flex justify-content-between align-items-center mb-3 gap-2">
         <a href="/laboran/jadwal" class="btn btn-light border btn-sm fw-semibold">
             <i class="bi bi-arrow-left me-1"></i> Kembali
         </a>
         <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill">Input Manual</span>
     </div>
+
+    @if ($errors->any())
+        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-4 mb-3 small" role="alert">
+            <div class="fw-medium">{{ $errors->first() }}</div>
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+        </div>
+    @endif
 
     <div class="card-simprak p-3 p-md-4">
         <div class="border-bottom pb-3 mb-4">
@@ -50,30 +61,30 @@
             <p class="text-secondary small mb-0">Isi detail kelas, pengajar, waktu pelaksanaan, dan daftar praktikan.</p>
         </div>
 
-        <form action="/laboran/jadwal/simpan-demo" method="POST">
+        <form action="{{ route('laboran.jadwal.simpan') }}" method="POST">
             @csrf
 
             <!-- Bagian 1: Identitas Kelas -->
             <div class="mb-4">
                 <div class="text-uppercase fw-bold text-primary mb-3" style="font-size: 0.75rem; letter-spacing: 0.05em;">
-                    1. Identitas Kelas & Ruangan
+1. Identitas Kelas & Ruangan
                 </div>
                 <div class="row g-3 small">
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-semibold text-dark">Mata Praktikum</label>
-                        <input type="text" class="form-control" placeholder="Algoritma dan Pemrograman" required>
+                        <input type="text" name="nama_praktikum" value="{{ old('nama_praktikum') }}" class="form-control" placeholder="Algoritma dan Pemrograman" required>
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="form-label fw-semibold text-dark">Kelas</label>
-                        <input type="text" class="form-control" placeholder="1/A1" required>
+                        <input type="text" name="kelas" value="{{ old('kelas') }}" class="form-control" placeholder="1/A1" required>
                     </div>
                     <div class="col-6 col-md-3">
                         <label class="form-label fw-semibold text-dark">Kelompok</label>
-                        <input type="text" class="form-control" placeholder="Kelompok 1" required>
+                        <input type="text" name="nama_kelompok" value="{{ old('nama_kelompok') }}" class="form-control" placeholder="Kelompok 1" required>
                     </div>
                     <div class="col-12">
                         <label class="form-label fw-semibold text-dark">Laboratorium</label>
-                        <input type="text" class="form-control" placeholder="LAB Algoritma & Pemrograman" required>
+                        <input type="text" name="nama_lab" value="{{ old('nama_lab') }}" class="form-control" placeholder="LAB Algoritma & Pemrograman" required>
                     </div>
                 </div>
             </div>
@@ -83,20 +94,26 @@
             <!-- Bagian 2: Dosen & Asisten -->
             <div class="mb-4">
                 <div class="text-uppercase fw-bold text-primary mb-3" style="font-size: 0.75rem; letter-spacing: 0.05em;">
-                    2. Dosen Pengampu & Asisten
+2. Dosen Pengampu & Asisten
                 </div>
                 <div class="row g-3 small">
                     <div class="col-12 col-md-4">
                         <label class="form-label fw-semibold text-dark">Dosen Pengampu</label>
-                        <input type="text" class="form-control" placeholder="Nama lengkap & gelar" required>
+                        <input type="text" name="dosen_pengampu" value="{{ old('dosen_pengampu') }}" class="form-control" placeholder="Nama lengkap & gelar" required>
                     </div>
                     <div class="col-12 col-md-4">
                         <label class="form-label fw-semibold text-dark">Asisten (Aslab)</label>
-                        <input type="text" class="form-control" placeholder="Nama lengkap Aslab" required>
+                        <input type="text" name="nama_aslab" list="listAslabTerdaftar" value="{{ old('nama_aslab') }}" class="form-control" placeholder="Nama lengkap Aslab" required>
+                        <datalist id="listAslabTerdaftar">
+                            @foreach ($daftarAslab as $aslab)
+                                <option value="{{ $aslab->name }}">{{ $aslab->nim_nip }}</option>
+                            @endforeach
+                        </datalist>
+                        <div class="form-text" style="font-size: 0.72rem;">Dicocokkan ke akun Aslab; jika belum ada, jadwal tetap dibuat.</div>
                     </div>
                     <div class="col-12 col-md-4">
                         <label class="form-label fw-semibold text-dark">No. WhatsApp Aslab</label>
-                        <input type="text" class="form-control" placeholder="+62 857-xxxx-xxxx" required>
+                        <input type="text" name="no_wa_aslab" value="{{ old('no_wa_aslab') }}" class="form-control" placeholder="+62 857-xxxx-xxxx" required>
                     </div>
                 </div>
             </div>
@@ -106,24 +123,24 @@
             <!-- Bagian 3: Jadwal & Deadline -->
             <div class="mb-4">
                 <div class="text-uppercase fw-bold text-primary mb-3" style="font-size: 0.75rem; letter-spacing: 0.05em;">
-                    3. Waktu Pertemuan & Batas Laporan
+3. Waktu Pertemuan & Batas Laporan
                 </div>
                 <div class="row g-3 small">
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-semibold text-dark">Pertemuan 1</label>
-                        <input type="text" class="form-control" placeholder="Senin, 02 Nov 2026 | 07.50-11.10" required>
+                        <input type="text" name="pertemuan_1" value="{{ old('pertemuan_1') }}" class="form-control" placeholder="Senin, 02 Nov 2026 | 07.50-11.10" required>
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-semibold text-dark">Pertemuan 2</label>
-                        <input type="text" class="form-control" placeholder="Senin, 28 Des 2026 | 07.50-11.10" required>
+                        <input type="text" name="pertemuan_2" value="{{ old('pertemuan_2') }}" class="form-control" placeholder="Senin, 28 Des 2026 | 07.50-11.10" required>
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-semibold text-dark">Deadline Laporan Sementara</label>
-                        <input type="datetime-local" class="form-control" required>
+                        <input type="datetime-local" name="revisi_deadline" value="{{ old('revisi_deadline') }}" class="form-control" required>
                     </div>
                     <div class="col-12 col-md-6">
                         <label class="form-label fw-semibold text-dark">Deadline Laporan Akhir</label>
-                        <input type="datetime-local" class="form-control" required>
+                        <input type="datetime-local" name="final_deadline" value="{{ old('final_deadline') }}" class="form-control" required>
                     </div>
                 </div>
             </div>
@@ -132,13 +149,13 @@
 
             <!-- Bagian 4: Daftar Praktikan -->
             <div class="mb-4">
-                <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                     <div class="text-uppercase fw-bold text-primary" style="font-size: 0.75rem; letter-spacing: 0.05em;">
-                        4. Daftar Praktikan
+4. Daftar Praktikan
                     </div>
                     <span class="badge bg-light text-secondary border">Format: NIM - Nama</span>
                 </div>
-                <textarea class="form-control small" rows="4" placeholder="261080200008 - ALANG SATRIO WICAKSONO&#10;261080200011 - RISKY NENDRA ARDIAN SYAH" required></textarea>
+                <textarea name="daftar_praktikan" class="form-control small" rows="4" placeholder="261080200008 - ALANG SATRIO WICAKSONO&#10;261080200011 - RISKY NENDRA ARDIAN SYAH" required>{{ old('daftar_praktikan') }}</textarea>
             </div>
 
             <!-- Tombol Aksi -->

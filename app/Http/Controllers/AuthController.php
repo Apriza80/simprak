@@ -20,22 +20,19 @@ class AuthController extends Controller
             'password' => 'required|string',
         ]);
 
-        // Cek apakah input berupa email atau nim_nip
-        $fieldType = filter_var($request->login_id, FILTER_VALIDATE_EMAIL) ? 'email' : 'nim_nip';
+        $loginId = trim($request->login_id);
+        $fieldType = filter_var($loginId, FILTER_VALIDATE_EMAIL) ? 'email' : 'nim_nip';
 
         $credentials = [
-            $fieldType => $request->login_id,
+            $fieldType => $loginId,
             'password' => $request->password,
         ];
 
         if (Auth::attempt($credentials, $request->boolean('remember'))) {
-            $request->session()->regenerate();
-            $request->session()->put('show_password_warning', true);
-
             $user = Auth::user();
 
-            // Jika kolom is_active sudah ada dan bernilai false/0, tolak akses login
-            if (Schema::hasColumn('users', 'is_active') && !$user->is_active) {
+            // Tolak login lebih awal jika kolom is_active ada dan bernilai nonaktif (0 / false)
+            if (Schema::hasColumn('users', 'is_active') && (int) ($user->is_active ?? 1) === 0) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -45,12 +42,14 @@ class AuthController extends Controller
                 ])->onlyInput('login_id');
             }
 
-            // Arahkan langsung sesuai role
+            $request->session()->regenerate();
+            $request->session()->put('show_password_warning', true);
+
             return match ($user->role) {
-                'laboran'   => redirect('/laboran'),
-                'aslab'     => redirect('/aslab'),
-                'dosen'     => redirect('/dosen'),
-                default     => redirect('/mahasiswa'),
+                'laboran' => redirect()->intended('/laboran'),
+                'dosen' => redirect()->intended('/dosen'),
+                'aslab' => redirect()->intended('/aslab'),
+                default => redirect()->intended('/mahasiswa'),
             };
         }
 

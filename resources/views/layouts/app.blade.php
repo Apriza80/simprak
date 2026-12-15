@@ -162,6 +162,15 @@
                 <h6 class="fw-bold mb-0 text-dark">@yield('page-title', 'Dashboard')</h6>
             </div>
 
+            @php
+                $userRole = Auth::user()->role ?? (request()->is('mahasiswa*') ? 'mahasiswa' : (request()->is('aslab*') ? 'aslab' : 'laboran'));
+                $profilRoute = match ($userRole) {
+                    'mahasiswa' => url('/mahasiswa/profil'),
+                    'aslab'     => url('/aslab/profil'),
+                    default     => url('/profil'),
+                };
+            @endphp
+
             <div class="d-flex align-items-center gap-2">
                 <span class="badge bg-primary-subtle text-primary px-2 py-1 rounded-pill">@yield('role-badge', 'Pengguna')</span>
                 <div class="dropdown">
@@ -177,11 +186,11 @@
 
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0 rounded-4 p-2 mt-2" style="min-width: 215px;">
                         <li class="px-3 py-2 border-bottom mb-1">
-                            <div class="fw-bold text-dark small text-truncate">{{ Auth::user()->name ?? 'Admin Laboran' }}</div>
-                            <div class="text-muted" style="font-size: 0.72rem;">{{ Auth::user()->nim_nip ?? 'NIP. 199408122020' }}</div>
+                            <div class="fw-bold text-dark small text-truncate">{{ Auth::user()->name ?? 'Apriza Wahyu Setiawan' }}</div>
+                            <div class="text-muted" style="font-size: 0.72rem;">{{ Auth::user()->nim_nip ?? '241080200065' }}</div>
                         </li>
                         <li>
-                            <a class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2" href="/profil">
+                            <a class="dropdown-item rounded-3 small py-2 d-flex align-items-center gap-2" href="{{ $profilRoute }}">
                                 <i class="bi bi-person-circle text-primary"></i>
                                 <span>Profil & Ganti Foto</span>
                             </a>

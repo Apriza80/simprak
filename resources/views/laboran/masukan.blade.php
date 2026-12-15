@@ -37,10 +37,22 @@
 @endsection
 
 @section('content')
+    @php
+        $daftarMasukan = $masukanList ?? \App\Models\KritikSaran::with(['mahasiswa', 'praktikum'])->latest()->get();
+        $belumDitindaklanjuti = $daftarMasukan->where('status', '!=', 'selesai')->count();
+    @endphp
+
+    @if (session('success'))
+        <div class="alert alert-success py-2 px-3 small rounded-3 d-flex align-items-center gap-2 mb-3">
+            <i class="bi bi-check-circle-fill"></i>
+            <span>{{ session('success') }}</span>
+        </div>
+    @endif
+
     <!-- Header Ringkas -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h6 class="fw-bold text-dark mb-0">Kritik & Saran Praktikan</h6>
-        <span class="badge bg-info-subtle text-info-emphasis px-3 py-2 rounded-pill">2 Belum Ditindaklanjuti</span>
+        <span class="badge bg-info-subtle text-info-emphasis px-3 py-2 rounded-pill">{{ $belumDitindaklanjuti }} Belum Ditindaklanjuti</span>
     </div>
 
     <!-- Filter Kategori & Status -->
@@ -68,131 +80,108 @@
 
     <!-- Daftar Kartu Kritik & Saran -->
     <div class="row g-3" id="daftarMasukanWrapper">
-        <!-- Masukan 1 (Dengan Lampiran Foto Bukti dari Pelapor + Form Upload Foto Balasan Laboran) -->
-        <div class="col-12 col-lg-6 masukan-item" data-kategori="Fasilitas Lab" data-status="Baru">
-            <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                        <span class="badge bg-primary-subtle text-primary">Fasilitas Lab</span>
-                        <small class="text-muted">16 Nov 2026</small>
-                    </div>
-
-                    <p class="small text-dark mt-2 mb-3">
-                        "Beberapa PC di baris belakang LAB Algoritma & Pemrograman koneksi internetnya sering putus saat upload laporan."
-                    </p>
-
-                    <!-- Tombol Lihat Foto Lampiran dari Pelapor -->
-                    <div class="mb-3">
-                        <button type="button" class="btn btn-light border btn-sm text-primary fw-semibold"
-                            data-bs-toggle="modal" data-bs-target="#modalFotoBukti"
-                            data-foto="https://placehold.co/800x500/e2e8f0/1e293b?text=Foto+Bukti+PC+Lab+Putus+Koneksi"
-                            data-caption="Lampiran foto dari pelapor (16 Nov 2026)">
-                            <i class="bi bi-image me-1"></i> Foto Pelapor
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Identitas Pelapor & Form Catatan + Upload Foto Laboran -->
-                <div class="pt-2 border-top">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <small class="text-muted"><i class="bi bi-incognito me-1"></i>Anonim &bull; Kelas 1/A1</small>
-                        <span class="badge bg-warning-subtle text-warning-emphasis">Baru</span>
-                    </div>
-
-                    <form action="#" method="POST" enctype="multipart/form-data">
-                        @csrf
-                        <div class="input-group input-group-sm">
-                            <input type="text" name="catatan_laboran" class="form-control" placeholder="Tulis catatan tindak lanjut..." required>
-                            <label class="btn btn-light border text-secondary mb-0" title="Upload Foto Bukti Perbaikan">
-                                <i class="bi bi-camera"></i>
-                                <input type="file" name="foto_laboran" accept="image/*" class="d-none" onchange="tampilkanNamaFile(this)">
-                            </label>
-                            <button type="submit" class="btn btn-success fw-semibold px-3">
-                                <i class="bi bi-send"></i>
-                            </button>
+        @forelse ($daftarMasukan as $m)
+            @php
+                $kategoriLabel = match ($m->kategori) {
+                    'lab' => 'Fasilitas Lab',
+                    'aslab' => 'Asistensi',
+                    'sistem' => 'Jadwal & Sistem',
+                    default => ucfirst($m->kategori ?? 'Fasilitas Lab'),
+                };
+                $badgeKatClass = match ($m->kategori) {
+                    'lab' => 'bg-primary-subtle text-primary',
+                    'aslab' => 'bg-warning-subtle text-warning-emphasis',
+                    default => 'bg-info-subtle text-info-emphasis',
+                };
+                $isSelesai = ($m->status === 'selesai');
+                $statusFilterVal = $isSelesai ? 'Selesai' : 'Baru';
+                $pengirim = $m->is_anonim ? 'Anonim' : ($m->mahasiswa->name ?? 'Mahasiswa');
+                $konteks = $m->nama_lab ?: ($m->praktikum->nama_praktikum ?? ($m->topik_lainnya ?: 'Umum'));
+            @endphp
+            <div class="col-12 col-lg-6 masukan-item" data-kategori="{{ $kategoriLabel }}" data-status="{{ $statusFilterVal }}">
+                <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                            <span class="badge {{ $badgeKatClass }}">{{ $kategoriLabel }}</span>
+                            <small class="text-muted">{{ $m->created_at ? $m->created_at->format('d M Y') : '-' }}</small>
                         </div>
-                        <small class="text-primary nama-file-preview d-none mt-1" style="font-size: 0.72rem;"></small>
-                    </form>
+
+                        <p class="small text-dark mt-2 mb-3">
+                            "{{ $m->pesan }}"
+                        </p>
+
+                        @if ($m->foto_bukti)
+                            <div class="mb-3">
+                                <button type="button" class="btn btn-light border btn-sm text-primary fw-semibold"
+                                    data-bs-toggle="modal" data-bs-target="#modalFotoBukti"
+                                    data-foto="{{ asset('storage/' . $m->foto_bukti) }}"
+                                    data-caption="Lampiran foto dari pelapor ({{ $m->created_at ? $m->created_at->format('d M Y') : '' }})">
+                                    <i class="bi bi-image me-1"></i> Foto Pelapor
+                                </button>
+                            </div>
+                        @endif
+
+                        @if ($isSelesai || !empty($m->catatan_laboran))
+                            <div class="p-2 px-3 rounded-3 bg-success-subtle small mb-3">
+                                <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                    <span class="fw-semibold text-success-emphasis" style="font-size: 0.72rem;">
+                                        <i class="bi bi-reply-fill me-1"></i>Tindak Lanjut Laboran:
+                                    </span>
+                                    @if (!empty($m->foto_laboran))
+                                        <button type="button" class="btn btn-success btn-sm py-0 px-2" style="font-size: 0.72rem;"
+                                            data-bs-toggle="modal" data-bs-target="#modalFotoBukti"
+                                            data-foto="{{ asset('storage/' . $m->foto_laboran) }}"
+                                            data-caption="Foto bukti tindak lanjut dari Laboran">
+                                            <i class="bi bi-image me-1"></i> Foto Bukti
+                                        </button>
+                                    @endif
+                                </div>
+                                <div class="text-dark">{{ $m->catatan_laboran ?: 'Masukan telah ditindaklanjuti oleh Laboran.' }}</div>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="pt-2 border-top">
+                        <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+                            <small class="text-muted">
+                                <i class="bi {{ $m->is_anonim ? 'bi-incognito' : 'bi-person' }} me-1"></i>{{ $pengirim }} &bull; {{ $konteks }}
+                            </small>
+                            @if ($isSelesai)
+                                <span class="badge bg-success-subtle text-success py-1 px-2">
+                                    <i class="bi bi-check2-all me-1"></i> Selesai
+                                </span>
+                            @else
+                                <span class="badge bg-warning-subtle text-warning-emphasis">Baru</span>
+                            @endif
+                        </div>
+
+                        @unless ($isSelesai)
+                            <form action="{{ route('laboran.masukan.status', $m->id) }}" method="POST" enctype="multipart/form-data">
+                                @csrf
+                                <input type="hidden" name="status" value="selesai">
+                                <div class="input-group input-group-sm">
+                                    <input type="text" name="catatan_laboran" class="form-control" placeholder="Tulis catatan tindak lanjut..." required>
+                                    <label class="btn btn-light border text-secondary mb-0" title="Upload Foto Bukti (Opsional)">
+                                        <i class="bi bi-camera"></i>
+                                        <input type="file" name="foto_laboran" accept="image/*" class="d-none" onchange="tampilkanNamaFile(this)">
+                                    </label>
+                                    <button type="submit" class="btn btn-success fw-semibold px-3">
+                                        <i class="bi bi-send"></i>
+                                    </button>
+                                </div>
+                                <small class="text-primary nama-file-preview d-none mt-1" style="font-size: 0.72rem;"></small>
+                            </form>
+                        @endunless
+                    </div>
                 </div>
             </div>
-        </div>
-
-        <!-- Masukan 2 (Tanpa Lampiran Foto Pelapor + Form Upload Foto Balasan Laboran) -->
-        <div class="col-12 col-lg-6 masukan-item" data-kategori="Asistensi" data-status="Baru">
-            <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                        <span class="badge bg-warning-subtle text-warning-emphasis">Asistensi</span>
-                        <small class="text-muted">15 Nov 2026</small>
-                    </div>
-
-                    <p class="small text-dark mt-2 mb-3">
-                        "Penjelasan modul ERD dari Aslab sangat mudah dipahami, kalau bisa contoh kasusnya ditambah satu lagi sebelum ACC."
-                    </p>
-                </div>
-
-                <div class="pt-2 border-top">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <small class="text-muted"><i class="bi bi-person me-1"></i>INDY SALWA S. &bull; 3/A2</small>
-                        <span class="badge bg-warning-subtle text-warning-emphasis">Baru</span>
-                    </div>
-
-                    <form action="#" method="POST" enctype="multipart/form-data">
-                        @csrf
-                        <div class="input-group input-group-sm">
-                            <input type="text" name="catatan_laboran" class="form-control" placeholder="Tulis catatan tindak lanjut..." required>
-                            <label class="btn btn-light border text-secondary mb-0" title="Upload Foto Bukti (Opsional)">
-                                <i class="bi bi-camera"></i>
-                                <input type="file" name="foto_laboran" accept="image/*" class="d-none" onchange="tampilkanNamaFile(this)">
-                            </label>
-                            <button type="submit" class="btn btn-success fw-semibold px-3">
-                                <i class="bi bi-send"></i>
-                            </button>
-                        </div>
-                        <small class="text-primary nama-file-preview d-none mt-1" style="font-size: 0.72rem;"></small>
-                    </form>
+        @empty
+            <div class="col-12">
+                <div class="card-simprak p-4 text-center text-secondary small">
+                    Belum ada kritik & saran yang masuk.
                 </div>
             </div>
-        </div>
-
-        <!-- Masukan 3 (Sudah Ditindaklanjuti + Ada Catatan & Foto Bukti dari Laboran) -->
-        <div class="col-12 col-lg-6 masukan-item" data-kategori="Fasilitas Lab" data-status="Selesai">
-            <div class="card-simprak p-3 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
-                        <span class="badge bg-primary-subtle text-primary">Fasilitas Lab</span>
-                        <small class="text-muted">14 Nov 2026</small>
-                    </div>
-
-                    <p class="small text-dark mt-2 mb-3">
-                        "AC di LAB Basis Data bagian depan kurang dingin saat sesi siang."
-                    </p>
-
-                    <!-- Catatan & Foto Bukti Perbaikan dari Laboran -->
-                    <div class="p-2 px-3 rounded-3 bg-success-subtle small mb-3">
-                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
-                            <span class="fw-semibold text-success-emphasis" style="font-size: 0.72rem;">
-                                <i class="bi bi-reply-fill me-1"></i>Tindak Lanjut Laboran:
-                            </span>
-                            <button type="button" class="btn btn-success btn-sm py-0 px-2" style="font-size: 0.72rem;"
-                                data-bs-toggle="modal" data-bs-target="#modalFotoBukti"
-                                data-foto="https://placehold.co/800x500/dcfce7/166534?text=Foto+Bukti+Perbaikan+AC+Lab+Oleh+Laboran"
-                                data-caption="Foto bukti perbaikan dari Laboran (14 Nov 2026)">
-                                <i class="bi bi-image me-1"></i> Foto Bukti
-                            </button>
-                        </div>
-                        <div class="text-dark">Filter AC sudah dibersihkan dan suhu sudah kembali normal.</div>
-                    </div>
-                </div>
-
-                <div class="pt-2 border-top d-flex justify-content-between align-items-center">
-                    <small class="text-muted"><i class="bi bi-incognito me-1"></i>Anonim &bull; Kelas 3/A2</small>
-                    <span class="badge bg-success-subtle text-success py-1 px-2">
-                        <i class="bi bi-check2-all me-1"></i> Selesai
-                    </span>
-                </div>
-            </div>
-        </div>
+        @endforelse
     </div>
 
     <!-- Modal Pratinjau Foto (Bisa untuk Foto Pelapor maupun Foto Bukti Laboran) -->
@@ -211,7 +200,6 @@
     </div>
 
     <script>
-        // Filter Kategori & Status
         const filterKat = document.getElementById('filterKategoriMasukan');
         const filterStat = document.getElementById('filterStatusMasukan');
 
@@ -229,7 +217,6 @@
         filterKat.addEventListener('change', filterMasukan);
         filterStat.addEventListener('change', filterMasukan);
 
-        // Modal Pratinjau Foto
         const modalFoto = document.getElementById('modalFotoBukti');
         modalFoto.addEventListener('show.bs.modal', function (event) {
             const button = event.relatedTarget;
@@ -237,7 +224,6 @@
             document.getElementById('captionFotoBukti').textContent = button.getAttribute('data-caption');
         });
 
-        // Tampilkan Nama File saat Laboran Memilih Foto
         function tampilkanNamaFile(input) {
             const preview = input.closest('form').querySelector('.nama-file-preview');
             if (input.files && input.files[0]) {
