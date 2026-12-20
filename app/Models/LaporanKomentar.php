@@ -10,12 +10,34 @@ class LaporanKomentar extends Model
 {
     use HasFactory;
 
+    protected $table = 'laporan_komentars';
+
     protected $fillable = [
         'pengumpulan_laporan_id',
         'aslab_id',
+        'tahap',
+        'halaman',
         'bagian_dokumen',
+        'kutipan',
         'isi_komentar',
+        'pos_x',
+        'pos_y',
+        'pos_w',
+        'pos_h',
+        'is_resolved',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'halaman' => 'integer',
+            'pos_x' => 'float',
+            'pos_y' => 'float',
+            'pos_w' => 'float',
+            'pos_h' => 'float',
+            'is_resolved' => 'boolean',
+        ];
+    }
 
     public function laporan(): BelongsTo
     {

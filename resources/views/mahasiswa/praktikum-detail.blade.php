@@ -59,22 +59,7 @@
 @section('user-initial', 'MH')
 
 @section('sidebar-menu')
-    <a href="/mahasiswa" class="nav-menu-link">
-        <i class="bi bi-grid-1x2-fill"></i>
-        <span>Dashboard</span>
-    </a>
-    <a href="/mahasiswa/praktikum" class="nav-menu-link active">
-        <i class="bi bi-journal-code"></i>
-        <span>Praktikum Saya</span>
-    </a>
-    <a href="/mahasiswa/pindah" class="nav-menu-link">
-        <i class="bi bi-arrow-left-right"></i>
-        <span>Pindah Kelompok</span>
-    </a>
-    <a href="/mahasiswa/masukan" class="nav-menu-link">
-        <i class="bi bi-chat-square-text"></i>
-        <span>Kritik & Saran</span>
-    </a>
+    @include('mahasiswa.partials.sidebar')
 @endsection
 
 @section('content')
@@ -100,9 +85,15 @@
             <h5 class="fw-bold text-dark mb-1">{{ $judulSesi }}</h5>
             <div class="text-secondary small">{{ $metaSesi }}</div>
         </div>
-        <a href="/mahasiswa/praktikum" class="btn btn-light border btn-sm fw-semibold px-3 flex-shrink-0">
-            &larr; Kembali ke Praktikum Saya
-        </a>
+        <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+            <a href="/mahasiswa/penilaian?praktikum_id={{ $sesiAktif?->praktikum_id }}&kelompok_id={{ $kelompokAktif?->id }}&sesi_id={{ $sesiAktif?->id }}"
+               class="btn btn-primary btn-sm fw-semibold px-3">
+                <i class="bi bi-upload me-1"></i> Upload Laporan
+            </a>
+            <a href="/mahasiswa/praktikum" class="btn btn-light border btn-sm fw-semibold px-3">
+                &larr; Kembali ke Jadwal Praktikum
+            </a>
+        </div>
     </div>
 
     <!-- 1. BAGIAN ACC -->

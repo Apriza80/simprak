@@ -127,7 +127,7 @@ class AslabController extends Controller
         $laporanId = $request->query('laporan_id');
         $mahasiswaId = $request->query('mahasiswa_id');
         $sesiId = $request->query('sesi_id');
-        $tahap = $request->query('tahap', 'revisi');
+        $tahap = strtolower((string) $request->query('tahap', 'acc'));
 
         $kelompokIds = Kelompok::where('aslab_id', $user->id)->pluck('id');
 
@@ -136,9 +136,20 @@ class AslabController extends Controller
             ->when($laporanId, fn ($q) => $q->where('id', $laporanId))
             ->when(!$laporanId && $mahasiswaId, fn ($q) => $q->where('mahasiswa_id', $mahasiswaId))
             ->when(!$laporanId && $sesiId, fn ($q) => $q->where('sesi_praktikum_id', $sesiId))
-            ->when(!$laporanId && $tahap, fn ($q) => $q->where('tahap', strtolower((string) $tahap)))
+            ->when(!$laporanId && $tahap, fn ($q) => $q->where('tahap', $tahap))
             ->latest('uploaded_at')
+            ->orderByDesc('id')
             ->first();
+
+        if (!$laporan && $mahasiswaId) {
+            $laporan = PengumpulanLaporan::with(['mahasiswa', 'kelompok', 'sesiPraktikum.praktikum', 'komentars.aslab'])
+                ->whereIn('kelompok_id', $kelompokIds)
+                ->where('mahasiswa_id', $mahasiswaId)
+                ->when($sesiId, fn ($q) => $q->where('sesi_praktikum_id', $sesiId))
+                ->latest('uploaded_at')
+                ->orderByDesc('id')
+                ->first();
+        }
 
         if ($laporan && $laporan->kelompok && (int) $laporan->kelompok->aslab_id === (int) $user->id) {
             if (method_exists($laporan, 'tandaiSudahDilihatAslab')) {
@@ -148,45 +159,193 @@ class AslabController extends Controller
             }
         }
 
+        $targetMahasiswaId = $mahasiswaId ?: $laporan?->mahasiswa_id;
+        $targetSesiId = $sesiId ?: $laporan?->sesi_praktikum_id;
+
         $riwayatLaporan = collect();
-        if ($mahasiswaId) {
+        if ($targetMahasiswaId) {
+            $urutanTahap = ['acc' => 1, 'revisi' => 2, 'final' => 3];
+
             $riwayatLaporan = PengumpulanLaporan::with(['sesiPraktikum', 'komentars.aslab'])
                 ->whereIn('kelompok_id', $kelompokIds)
-                ->where('mahasiswa_id', $mahasiswaId)
-                ->when($sesiId, fn ($q) => $q->where('sesi_praktikum_id', $sesiId))
-                ->latest('uploaded_at')
-                ->get();
+                ->where('mahasiswa_id', $targetMahasiswaId)
+                ->when($targetSesiId, fn ($q) => $q->where('sesi_praktikum_id', $targetSesiId))
+                ->orderBy('id')
+                ->get()
+                ->sortBy(fn ($item) => $urutanTahap[strtolower((string) $item->tahap)] ?? 99)
+                ->values();
         }
 
-        return view('aslab.penilaian-detail', compact('user', 'laporan', 'riwayatLaporan', 'tahap', 'sesiId'));
+        $komentars = $riwayatLaporan->isNotEmpty()
+            ? $riwayatLaporan->flatMap(function ($item) {
+                $tahapLaporan = strtolower((string) ($item->tahap ?? 'acc'));
+                return $item->komentars->map(function ($komen) use ($tahapLaporan, $item) {
+                    $komen->setAttribute('tahap_laporan', $tahapLaporan);
+                    $komen->setAttribute('laporan_tahap', $komen->tahap ?: $tahapLaporan);
+                    $komen->setAttribute('laporan_id_item', $item->id);
+                    return $komen;
+                });
+            })->sortBy([
+                ['halaman', 'asc'],
+                ['id', 'asc'],
+            ])->values()
+            : ($laporan
+                ? $laporan->komentars->sortBy([
+                    ['halaman', 'asc'],
+                    ['id', 'asc'],
+                ])->values()
+                : collect());
+
+        $mahasiswa = $laporan?->mahasiswa
+            ?? ($mahasiswaId ? \App\Models\User::find((int) $mahasiswaId) : null);
+
+        $sesiDariRequest = $request->query('sesi');
+        $sesiModel = $targetSesiId ? SesiPraktikum::find((int) $targetSesiId) : null;
+
+        $sesiLabel = $sesiDariRequest
+            ?: ($sesiModel?->nama_sesi ?? ($laporan?->sesiPraktikum?->nama_sesi ?? 'Sesi 1'));
+        return view('aslab.penilaian-detail', compact(
+            'user',
+            'mahasiswa',
+            'laporan',
+            'riwayatLaporan',
+            'komentars',
+            'tahap',
+            'sesiLabel'
+        ) + ['sesiId' => $targetSesiId]);
     }
 
     public function simpanKomentar(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'laporan_id' => ['required', 'exists:pengumpulan_laporans,id'],
+            'laporan_id' => ['nullable', 'exists:pengumpulan_laporans,id'],
+            'mahasiswa_id' => ['nullable', 'exists:users,id'],
+            'sesi_id' => ['nullable', 'exists:sesi_praktikums,id'],
+            'tahap' => ['nullable', 'in:acc,revisi,final'],
+            'halaman' => ['nullable', 'integer', 'min:1'],
+            'bagian' => ['nullable', 'string', 'max:255'],
             'bagian_komentar' => ['nullable', 'string', 'max:255'],
-            'komentar_aslab' => ['required', 'string', 'max:1000'],
+            'kutipan' => ['nullable', 'string', 'max:2000'],
+            'komentar' => ['nullable', 'string', 'max:2000'],
+            'komentar_aslab' => ['nullable', 'string', 'max:2000'],
+            'pos_x' => ['nullable', 'numeric', 'between:0,100'],
+            'pos_y' => ['nullable', 'numeric', 'between:0,100'],
+            'pos_w' => ['nullable', 'numeric', 'between:0,100'],
+            'pos_h' => ['nullable', 'numeric', 'between:0,100'],
         ]);
 
-        $laporan = PengumpulanLaporan::with('kelompok')->findOrFail($validated['laporan_id']);
-
-        if ((int) ($laporan->kelompok?->aslab_id) !== (int) Auth::id()) {
-            abort(403, 'Anda tidak berhak mengomentari laporan di luar kelompok binaan Anda.');
+        $isiKomentar = trim((string) ($validated['komentar'] ?? $validated['komentar_aslab'] ?? ''));
+        if ($isiKomentar === '') {
+            return back()->withErrors(['komentar' => 'Komentar Aslab wajib diisi.'])->withInput();
         }
+
+        $laporan = $this->resolveLaporanForAction(
+            $validated['laporan_id'] ?? null,
+            $validated['mahasiswa_id'] ?? null,
+            $validated['sesi_id'] ?? null,
+            $validated['tahap'] ?? 'acc'
+        );
 
         if (is_null($laporan->seen_by_aslab_at)) {
             $laporan->update(['seen_by_aslab_at' => now()]);
         }
 
-        LaporanKomentar::create([
-            'laporan_id' => $laporan->id,
+        $halaman = (int) ($validated['halaman'] ?? 1);
+        $bagian = trim((string) ($validated['bagian'] ?? $validated['bagian_komentar'] ?? ''));
+        if ($bagian === '') {
+            $bagian = 'Halaman ' . $halaman;
+        }
+
+        $payload = [
+            'pengumpulan_laporan_id' => $laporan->id,
             'aslab_id' => Auth::id(),
-            'bagian_dokumen' => $validated['bagian_komentar'] ?? null,
-            'isi_komentar' => $validated['komentar_aslab'],
-        ]);
+            'bagian_dokumen' => $bagian,
+            'isi_komentar' => $isiKomentar,
+        ];
+
+        if (Schema::hasColumn('laporan_komentars', 'tahap')) {
+            $payload['tahap'] = strtolower((string) ($validated['tahap'] ?? $laporan->tahap ?? 'acc'));
+        }
+        if (Schema::hasColumn('laporan_komentars', 'halaman')) {
+            $payload['halaman'] = $halaman;
+        }
+        if (Schema::hasColumn('laporan_komentars', 'kutipan')) {
+            $payload['kutipan'] = $validated['kutipan'] ?? null;
+        }
+        foreach (['pos_x', 'pos_y', 'pos_w', 'pos_h'] as $coord) {
+            if (Schema::hasColumn('laporan_komentars', $coord)) {
+                $payload[$coord] = $validated[$coord] ?? null;
+            }
+        }
+        if (Schema::hasColumn('laporan_komentars', 'is_resolved')) {
+            $payload['is_resolved'] = false;
+        }
+
+        LaporanKomentar::create($payload);
 
         return back()->with('success', 'Komentar laporan berhasil disimpan.');
+    }
+
+    public function toggleKomentar(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'komentar_id' => ['required', 'exists:laporan_komentars,id'],
+        ]);
+
+        $komen = LaporanKomentar::with('laporan.kelompok')->findOrFail($validated['komentar_id']);
+        $aslabId = $komen->laporan?->kelompok?->aslab_id ?? $komen->aslab_id;
+
+        if ((int) $aslabId !== (int) Auth::id()) {
+            abort(403, 'Anda tidak berhak mengubah status komentar ini.');
+        }
+
+        if (Schema::hasColumn('laporan_komentars', 'is_resolved')) {
+            $komen->update(['is_resolved' => !((bool) $komen->is_resolved)]);
+        }
+
+        return back()->with('success', 'Status komentar diperbarui.');
+    }
+
+    public function updateKomentar(Request $request, int $komentar): RedirectResponse
+    {
+        $validated = $request->validate([
+            'komentar' => ['required', 'string', 'max:2000'],
+        ]);
+
+        $komen = LaporanKomentar::with('laporan.kelompok')->findOrFail($komentar);
+        $aslabId = $komen->laporan?->kelompok?->aslab_id ?? $komen->aslab_id;
+
+        if ((int) $aslabId !== (int) Auth::id()) {
+            abort(403, 'Anda tidak berhak mengubah komentar ini.');
+        }
+
+        $dataUpdate = [];
+        if (Schema::hasColumn('laporan_komentars', 'isi_komentar')) {
+            $dataUpdate['isi_komentar'] = $validated['komentar'];
+        }
+        if (Schema::hasColumn('laporan_komentars', 'komentar')) {
+            $dataUpdate['komentar'] = $validated['komentar'];
+        }
+
+        if (!empty($dataUpdate)) {
+            $komen->update($dataUpdate);
+        }
+
+        return back()->with('success', 'Komentar berhasil diperbarui.');
+    }
+
+    public function hapusKomentar(int $komentar): RedirectResponse
+    {
+        $komen = LaporanKomentar::with('laporan.kelompok')->findOrFail($komentar);
+        $aslabId = $komen->laporan?->kelompok?->aslab_id ?? $komen->aslab_id;
+
+        if ((int) $aslabId !== (int) Auth::id()) {
+            abort(403, 'Anda tidak berhak menghapus komentar ini.');
+        }
+
+        $komen->delete();
+
+        return back()->with('success', 'Komentar berhasil dihapus.');
     }
 
     public function simpanDeadline(Request $request): RedirectResponse
@@ -230,23 +389,40 @@ class AslabController extends Controller
 
     public function ubahStatusLaporan(Request $request): RedirectResponse
     {
+        $tahapInput = strtolower((string) ($request->input('status_keputusan') ?? $request->input('tahap') ?? ''));
+        $request->merge(['tahap_normalized' => $tahapInput]);
+
         $validated = $request->validate([
-            'laporan_id' => ['required', 'exists:pengumpulan_laporans,id'],
-            'tahap' => ['required', 'in:acc,revisi,final'],
+            'laporan_id' => ['nullable', 'exists:pengumpulan_laporans,id'],
+            'mahasiswa_id' => ['nullable', 'exists:users,id'],
+            'sesi_id' => ['nullable', 'exists:sesi_praktikums,id'],
+            'tahap_normalized' => ['required', 'in:acc,revisi,final'],
+            'catatan_akhir' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $laporan = PengumpulanLaporan::with('kelompok')->findOrFail($validated['laporan_id']);
+        $laporan = $this->resolveLaporanForAction(
+            $validated['laporan_id'] ?? null,
+            $validated['mahasiswa_id'] ?? null,
+            $validated['sesi_id'] ?? null,
+            $validated['tahap_normalized']
+        );
 
-        if ((int) ($laporan->kelompok?->aslab_id) !== (int) Auth::id()) {
-            abort(403, 'Anda tidak berhak mengubah status laporan di luar kelompok binaan Anda.');
+        $update = [
+            'tahap' => $validated['tahap_normalized'],
+            'seen_by_aslab_at' => $laporan->seen_by_aslab_at ?? now(),
+        ];
+
+        if (!empty($validated['catatan_akhir'])) {
+            if (Schema::hasColumn('pengumpulan_laporans', 'catatan_aslab')) {
+                $update['catatan_aslab'] = $validated['catatan_akhir'];
+            } elseif (Schema::hasColumn('pengumpulan_laporans', 'catatan_revisi')) {
+                $update['catatan_revisi'] = $validated['catatan_akhir'];
+            }
         }
 
-        $laporan->update([
-            'tahap' => $validated['tahap'],
-            'seen_by_aslab_at' => $laporan->seen_by_aslab_at ?? now(),
-        ]);
+        $laporan->update($update);
 
-        return back()->with('success', 'Status laporan diperbarui ke tahap ' . strtoupper($validated['tahap']) . '.');
+        return back()->with('success', 'Status laporan diperbarui ke tahap ' . strtoupper($validated['tahap_normalized']) . '.');
     }
 
     public function bukaAksesUpload(Request $request): RedirectResponse
@@ -254,6 +430,7 @@ class AslabController extends Controller
         $validated = $request->validate([
             'sesi_praktikum_id' => ['required', 'exists:sesi_praktikums,id'],
             'kelompok_id' => ['nullable', 'exists:kelompoks,id'],
+            'tahap' => ['nullable', 'in:acc,revisi,final'],
         ]);
 
         $sesi = SesiPraktikum::with('praktikum.kelompoks')->findOrFail($validated['sesi_praktikum_id']);
@@ -263,7 +440,18 @@ class AslabController extends Controller
             abort(403, 'Anda tidak mengampu sesi praktikum ini.');
         }
 
-        $sesi->update(['is_open' => true]);
+        $tahap = $validated['tahap'] ?? null;
+        if ($tahap) {
+            $kolomOpen = $tahap . '_open';
+            if (Schema::hasColumn('sesi_praktikums', $kolomOpen)) {
+                $statusSekarang = (bool) ($sesi->{$kolomOpen} ?? true);
+                $sesi->update([$kolomOpen => !$statusSekarang]);
+            } else {
+                $sesi->update(['is_open' => true]);
+            }
+        } else {
+            $sesi->update(['is_open' => true]);
+        }
 
         if (!empty($validated['kelompok_id']) && Schema::hasColumn('pengumpulan_laporans', 'is_upload_unlocked')) {
             $laporanTerakhir = PengumpulanLaporan::where('sesi_praktikum_id', $sesi->id)
@@ -276,7 +464,7 @@ class AslabController extends Controller
             }
         }
 
-        return back()->with('success', 'Akses upload sesi praktikum telah dibuka kembali.');
+        return back()->with('success', 'Akses upload sesi praktikum telah diperbarui.');
     }
 
     public function pindahKelompok(): View
@@ -371,5 +559,74 @@ class AslabController extends Controller
         }
 
         return back()->with('success', 'Balasan kritik & saran berhasil disimpan.');
+    }
+
+    private function resolveLaporanForAction(?int $laporanId, ?int $mahasiswaId, ?int $sesiId, string $tahap): PengumpulanLaporan
+    {
+        $userId = (int) Auth::id();
+
+        if ($laporanId) {
+            $laporan = PengumpulanLaporan::with('kelompok')->findOrFail($laporanId);
+            if ((int) ($laporan->kelompok?->aslab_id) !== $userId) {
+                abort(403, 'Anda tidak berhak mengakses laporan di luar kelompok binaan Anda.');
+            }
+            return $laporan;
+        }
+
+        if (!$mahasiswaId) {
+            abort(422, 'Data laporan atau mahasiswa tidak ditemukan.');
+        }
+
+        $kelompok = Kelompok::with('praktikum.sesiPraktikums')
+            ->where('aslab_id', $userId)
+            ->whereHas('anggota', fn ($q) => $q->where('users.id', $mahasiswaId))
+            ->first();
+
+        if (!$kelompok) {
+            abort(403, 'Mahasiswa tidak berada di kelompok binaan Anda.');
+        }
+
+        $resolvedSesiId = $sesiId
+            ?? $kelompok->praktikum?->sesiPraktikums?->sortBy('nomor_sesi')->first()?->id;
+
+        if (!$resolvedSesiId) {
+            abort(422, 'Sesi praktikum belum ditemukan untuk kelompok ini.');
+        }
+
+        $tahapNormalized = in_array(strtolower($tahap), ['acc', 'revisi', 'final'], true)
+            ? strtolower($tahap)
+            : 'acc';
+
+        $defaults = [
+            'seen_by_aslab_at' => now(),
+        ];
+        if (Schema::hasColumn('pengumpulan_laporans', 'status')) {
+            $defaults['status'] = 'menunggu';
+        }
+        if (Schema::hasColumn('pengumpulan_laporans', 'nama_file')) {
+            $defaults['nama_file'] = 'draft-' . $mahasiswaId . '-sesi-' . $resolvedSesiId . '-' . $tahapNormalized;
+        }
+        if (Schema::hasColumn('pengumpulan_laporans', 'file_path')) {
+            $defaults['file_path'] = '';
+        }
+        if (Schema::hasColumn('pengumpulan_laporans', 'uploaded_at')) {
+            $defaults['uploaded_at'] = now();
+        }
+        if (Schema::hasColumn('pengumpulan_laporans', 'path_file')) {
+            $defaults['path_file'] = '';
+        }
+        if (Schema::hasColumn('pengumpulan_laporans', 'file_path')) {
+            $defaults['file_path'] = '';
+        }
+
+        return PengumpulanLaporan::firstOrCreate(
+            [
+                'mahasiswa_id' => $mahasiswaId,
+                'kelompok_id' => $kelompok->id,
+                'sesi_praktikum_id' => $resolvedSesiId,
+                'tahap' => $tahapNormalized,
+            ],
+            $defaults
+        );
     }
 }

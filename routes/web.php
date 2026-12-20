@@ -337,20 +337,31 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('mahasiswa')->group(functi
         $user = Auth::user();
         $sesiId = $request->query('sesi_id');
         $praktikumId = $request->query('praktikum_id');
+        $kelompokId = $request->query('kelompok_id');
 
         $kelompoks = $user
-            ? $user->kelompoks()->with(['praktikum.sesiPraktikums', 'aslab'])->get()
+            ? $user->kelompoks()->with(['praktikum.sesiPraktikums', 'aslab', 'anggota'])->get()
             : collect();
 
-        $sesi = \App\Models\SesiPraktikum::with('praktikum')
-            ->when($sesiId, fn ($q) => $q->where('id', $sesiId))
-            ->when(!$sesiId && $praktikumId, fn ($q) => $q->where('praktikum_id', $praktikumId))
-            ->first()
-            ?? $kelompoks->first()?->praktikum?->sesiPraktikums?->sortBy('nomor_sesi')->first();
+        $kelompok = $kelompokId
+            ? $kelompoks->firstWhere('id', (int) $kelompokId)
+            : ($praktikumId
+                ? $kelompoks->firstWhere('praktikum_id', (int) $praktikumId)
+                : $kelompoks->first());
 
-        $kelompok = $sesi
-            ? $kelompoks->firstWhere('praktikum_id', $sesi->praktikum_id)
-            : $kelompoks->first();
+        $sesi = \App\Models\SesiPraktikum::with('praktikum.sesiPraktikums')
+            ->when($sesiId, fn ($q) => $q->where('id', (int) $sesiId))
+            ->when(!$sesiId && $praktikumId, fn ($q) => $q->where('praktikum_id', (int) $praktikumId))
+            ->when(!$sesiId && !$praktikumId && $kelompok, fn ($q) => $q->where('praktikum_id', $kelompok->praktikum_id))
+            ->first()
+            ?? $kelompok?->praktikum?->sesiPraktikums?->sortBy('nomor_sesi')->first();
+
+        if (!$kelompok && $sesi) {
+            $kelompok = $kelompoks->firstWhere('praktikum_id', $sesi->praktikum_id);
+        }
+
+        $praktikum = $kelompok?->praktikum ?? $sesi?->praktikum;
+        $anggota = $kelompok?->anggota ?? collect();
 
         $laporans = ($user && $sesi)
             ? \App\Models\PengumpulanLaporan::with('komentars.aslab')
@@ -360,8 +371,127 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('mahasiswa')->group(functi
                 ->get()
             : collect();
 
-        return view('mahasiswa.praktikum-detail', compact('sesi', 'kelompok', 'laporans'));
+        return view('mahasiswa.praktikum-detail', compact('sesi', 'kelompok', 'praktikum', 'anggota', 'laporans'));
     })->name('mahasiswa.praktikum.detail');
+
+    Route::get('/penilaian', function (Request $request) {
+        $user = Auth::user();
+        $praktikumId = $request->query('praktikum_id');
+        $kelompokId = $request->query('kelompok_id');
+        $sesiId = $request->query('sesi_id');
+
+        $kelompoks = $user
+            ? $user->kelompoks()->with(['praktikum.sesiPraktikums', 'aslab', 'anggota'])->get()
+            : collect();
+
+        $selectedPraktikum = $praktikumId
+            ? $kelompoks->pluck('praktikum')->filter()->firstWhere('id', (int) $praktikumId)
+            : null;
+
+        $kelompokOptions = $selectedPraktikum
+            ? $kelompoks->where('praktikum_id', $selectedPraktikum->id)->values()
+            : $kelompoks->values();
+
+        $selectedKelompok = $kelompokId
+            ? $kelompokOptions->firstWhere('id', (int) $kelompokId)
+            : ($selectedPraktikum ? $kelompokOptions->first() : null);
+
+        $sesiOptions = $selectedPraktikum
+            ? ($selectedPraktikum->sesiPraktikums ?? collect())->sortBy('nomor_sesi')->values()
+            : $kelompoks->flatMap(fn ($k) => $k->praktikum?->sesiPraktikums ?? collect())
+                ->sortBy('nomor_sesi')
+                ->unique('nomor_sesi')
+                ->values();
+
+        $selectedSesi = $sesiId
+            ? $sesiOptions->firstWhere('id', (int) $sesiId)
+            : null;
+
+        $targetKelompoks = $kelompoks
+            ->when($selectedPraktikum, fn ($col) => $col->where('praktikum_id', $selectedPraktikum->id))
+            ->when($selectedKelompok, fn ($col) => $col->where('id', $selectedKelompok->id))
+            ->values();
+
+        $targetSesiIds = $targetKelompoks
+            ->flatMap(fn ($k) => $k->praktikum?->sesiPraktikums ?? collect())
+            ->when($selectedSesi, fn ($col) => $col->where('nomor_sesi', (int) $selectedSesi->nomor_sesi))
+            ->pluck('id')
+            ->unique()
+            ->values();
+
+        $laporansBySesi = ($user && $targetSesiIds->isNotEmpty())
+            ? \App\Models\PengumpulanLaporan::with('komentars.aslab')
+                ->where('mahasiswa_id', $user->id)
+                ->whereIn('sesi_praktikum_id', $targetSesiIds)
+                ->orderBy('id')
+                ->get()
+                ->groupBy('sesi_praktikum_id')
+                ->map(fn ($items) => $items->keyBy(fn ($row) => strtolower((string) $row->tahap)))
+            : collect();
+
+        $laporans = $selectedSesi
+            ? ($laporansBySesi->get($selectedSesi->id) ?? collect())
+            : collect();
+
+        return view('mahasiswa.penilaian', compact(
+            'kelompoks',
+            'kelompokOptions',
+            'sesiOptions',
+            'selectedPraktikum',
+            'selectedKelompok',
+            'selectedSesi',
+            'targetKelompoks',
+            'laporansBySesi',
+            'laporans'
+        ));
+    })->name('mahasiswa.penilaian');
+
+    Route::get('/penilaian/tahap', function (Request $request) {
+        $user = Auth::user();
+        $tahap = strtolower((string) $request->query('tahap', 'acc'));
+        if (!in_array($tahap, ['acc', 'revisi', 'final'], true)) {
+            $tahap = 'acc';
+        }
+
+        $praktikumId = $request->query('praktikum_id');
+        $kelompokId = $request->query('kelompok_id');
+        $sesiId = $request->query('sesi_id');
+
+        $kelompoks = $user
+            ? $user->kelompoks()->with(['praktikum.sesiPraktikums', 'aslab', 'anggota'])->get()
+            : collect();
+
+        $kelompok = $kelompokId
+            ? $kelompoks->firstWhere('id', (int) $kelompokId)
+            : ($praktikumId
+                ? $kelompoks->firstWhere('praktikum_id', (int) $praktikumId)
+                : $kelompoks->first());
+
+        $praktikum = $kelompok?->praktikum;
+        $sesiList = ($praktikum?->sesiPraktikums ?? collect())->sortBy('nomor_sesi')->values();
+        $sesi = $sesiId
+            ? $sesiList->firstWhere('id', (int) $sesiId)
+            : $sesiList->first();
+
+        $laporans = ($user && $sesi)
+            ? \App\Models\PengumpulanLaporan::with('komentars.aslab')
+                ->where('mahasiswa_id', $user->id)
+                ->where('sesi_praktikum_id', $sesi->id)
+                ->where('tahap', $tahap)
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        return view('mahasiswa.penilaian-tahap', compact(
+            'tahap',
+            'kelompoks',
+            'kelompok',
+            'praktikum',
+            'sesiList',
+            'sesi',
+            'laporans'
+        ));
+    })->name('mahasiswa.penilaian.tahap');
 
     Route::post('/praktikum/upload-laporan', [MahasiswaController::class, 'uploadLaporan'])->name('mahasiswa.praktikum.upload');
 
@@ -391,9 +521,14 @@ Route::middleware(['auth', 'role:aslab'])->prefix('aslab')->group(function () {
     Route::get('/penilaian', [AslabController::class, 'penilaian'])->name('aslab.penilaian');
     Route::get('/penilaian/detail', [AslabController::class, 'detailPenilaian'])->name('aslab.penilaian.detail');
     Route::post('/penilaian/komentar', [AslabController::class, 'simpanKomentar'])->name('aslab.penilaian.komentar');
+    Route::post('/penilaian/komentar/resolve', [AslabController::class, 'toggleKomentar'])->name('aslab.penilaian.komentar.resolve');
     Route::post('/penilaian/deadline', [AslabController::class, 'simpanDeadline'])->name('aslab.penilaian.deadline');
     Route::post('/penilaian/status', [AslabController::class, 'ubahStatusLaporan'])->name('aslab.penilaian.status');
     Route::post('/penilaian/buka-akses', [AslabController::class, 'bukaAksesUpload'])->name('aslab.penilaian.buka-akses');
+    Route::patch('/penilaian/komentar/{komentar}', [AslabController::class, 'updateKomentar'])
+        ->name('aslab.penilaian.komentar.update');
+    Route::delete('/penilaian/komentar/{komentar}', [AslabController::class, 'hapusKomentar'])
+        ->name('aslab.penilaian.komentar.hapus');
 
     Route::get('/pindah', [AslabController::class, 'pindahKelompok'])->name('aslab.pindah');
     Route::post('/pindah/respon', [AslabController::class, 'responPindahKelompok'])->name('aslab.pindah.respon');

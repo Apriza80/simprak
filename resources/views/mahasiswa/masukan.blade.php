@@ -6,22 +6,7 @@
 @section('user-initial', 'MH')
 
 @section('sidebar-menu')
-    <a href="/mahasiswa" class="nav-menu-link">
-        <i class="bi bi-grid-1x2-fill"></i>
-        <span>Dashboard</span>
-    </a>
-    <a href="/mahasiswa/praktikum" class="nav-menu-link">
-        <i class="bi bi-journal-code"></i>
-        <span>Praktikum Saya</span>
-    </a>
-    <a href="/mahasiswa/pindah" class="nav-menu-link">
-        <i class="bi bi-arrow-left-right"></i>
-        <span>Pindah Kelompok</span>
-    </a>
-    <a href="/mahasiswa/masukan" class="nav-menu-link active">
-        <i class="bi bi-chat-square-text"></i>
-        <span>Kritik & Saran</span>
-    </a>
+    @include('mahasiswa.partials.sidebar')
 @endsection
 
 @section('content')
