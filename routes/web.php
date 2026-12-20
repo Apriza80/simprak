@@ -386,13 +386,20 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('mahasiswa')->group(functi
 Route::middleware(['auth', 'role:aslab'])->prefix('aslab')->group(function () {
     Route::get('/', [AslabController::class, 'index'])->name('aslab.dashboard');
 
+    Route::get('/kelompok', [AslabController::class, 'kelompokBinaan'])->name('aslab.kelompok');
+
     Route::get('/penilaian', [AslabController::class, 'penilaian'])->name('aslab.penilaian');
     Route::get('/penilaian/detail', [AslabController::class, 'detailPenilaian'])->name('aslab.penilaian.detail');
     Route::post('/penilaian/komentar', [AslabController::class, 'simpanKomentar'])->name('aslab.penilaian.komentar');
+    Route::post('/penilaian/deadline', [AslabController::class, 'simpanDeadline'])->name('aslab.penilaian.deadline');
+    Route::post('/penilaian/status', [AslabController::class, 'ubahStatusLaporan'])->name('aslab.penilaian.status');
     Route::post('/penilaian/buka-akses', [AslabController::class, 'bukaAksesUpload'])->name('aslab.penilaian.buka-akses');
 
     Route::get('/pindah', [AslabController::class, 'pindahKelompok'])->name('aslab.pindah');
+    Route::post('/pindah/respon', [AslabController::class, 'responPindahKelompok'])->name('aslab.pindah.respon');
+
     Route::get('/masukan', [AslabController::class, 'kritikSaran'])->name('aslab.masukan');
+    Route::post('/masukan/balas', [AslabController::class, 'balasKritikSaran'])->name('aslab.masukan.balas');
 
     Route::get('/profil', function () {
         return view('aslab.profil');

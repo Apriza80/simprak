@@ -83,6 +83,16 @@
             border-radius: 14px;
             box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
         }
+
+        .sidebar-group-label {
+            font-size: 0.68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #94a3b8;
+            padding: 0.85rem 0.75rem 0.3rem;
+        }
+
         /* Responsif Layar HP */
         @media (max-width: 991.98px) {
             .sidebar-desktop {
@@ -93,6 +103,7 @@
             }
         }
     </style>
+    @stack('styles')
 </head>
 <body>
 
@@ -271,5 +282,6 @@
     @endif
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    @stack('scripts')
 </body>
 </html>

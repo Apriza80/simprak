@@ -6,22 +6,7 @@
 @section('user-initial', 'AL')
 
 @section('sidebar-menu')
-    <a href="/aslab" class="nav-menu-link {{ request()->is('aslab') ? 'active' : '' }}">
-        <i class="bi bi-grid-1x2-fill"></i>
-        <span>Dashboard</span>
-    </a>
-    <a href="/aslab/penilaian" class="nav-menu-link {{ request()->is('aslab/penilaian*') ? 'active' : '' }}">
-        <i class="bi bi-clipboard-check"></i>
-        <span>Penilaian Laporan</span>
-    </a>
-    <a href="/aslab/pindah" class="nav-menu-link {{ request()->is('aslab/pindah*') ? 'active' : '' }}">
-        <i class="bi bi-arrow-left-right"></i>
-        <span>Pindah Kelompok</span>
-    </a>
-    <a href="/aslab/masukan" class="nav-menu-link {{ request()->is('aslab/masukan*') ? 'active' : '' }}">
-        <i class="bi bi-chat-square-text"></i>
-        <span>Kritik & Saran</span>
-    </a>
+    @include('aslab.partials.sidebar')
 @endsection
 
 @section('content')
@@ -32,7 +17,7 @@
         $noHpUser = old('no_whatsapp', $aslabUser->no_hp ?? '');
         $parts = preg_split('/\s+/', trim($namaUser));
         $inisialUser = strtoupper(substr($parts[0] ?? 'A', 0, 1) . substr($parts[1] ?? ($parts[0] ?? 'L'), 0, 1));
-        $fotoUrl = (!empty($aslabUser->foto_profil)) ? asset('storage/' . $aslabUser->foto_profil) : '';
+        $fotoUrl = (!empty($aslabUser->foto_profil)) ? asset('storage/' . ltrim($aslabUser->foto_profil, '/')) : '';
         $actionProfil = \Illuminate\Support\Facades\Route::has('aslab.profil.update')
             ? route('aslab.profil.update')
             : url('/aslab/profil/update');
@@ -53,13 +38,18 @@
 
     @if ($errors->any())
         <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-4 mb-4" role="alert">
-            <div class="fw-medium small">{{ $errors->first() }}</div>
+            <div class="fw-semibold small mb-1">Periksa kembali input Anda:</div>
+            <ul class="mb-0 small ps-3">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
         </div>
     @endif
 
     <div class="mb-4">
-        <a href="/aslab" class="btn btn-light border btn-sm fw-semibold px-3">
+        <a href="{{ route('aslab.dashboard') }}" class="btn btn-light border btn-sm fw-semibold px-3">
             &larr; Kembali ke Dashboard
         </a>
     </div>
@@ -108,7 +98,7 @@
                         <input type="text" name="no_whatsapp" value="{{ $noHpUser }}" class="form-control" placeholder="+62 812-3456-7890">
                     </div>
 
-                    <button type="submit" class="btn btn-primary fw-semibold px-4">
+                    <button type="submit" class="btn btn-primary fw-semibold px-4 w-100 w-sm-auto">
                         <i class="bi bi-check2 me-1"></i> Simpan Profil
                     </button>
                 </form>
@@ -143,22 +133,33 @@
             </div>
         </div>
     </div>
-
-    <script>
-        function previewAslabAvatar(event) {
-            const input = event.target;
-            const img = document.getElementById('avatarAslabPreview');
-            const initial = document.getElementById('avatarAslabInitial');
-
-            if (input.files && input.files[0]) {
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    img.src = e.target.result;
-                    img.classList.remove('d-none');
-                    initial.classList.add('d-none');
-                };
-                reader.readAsDataURL(input.files[0]);
-            }
-        }
-    </script>
 @endsection
+
+@push('scripts')
+<script>
+    function previewAslabAvatar(event) {
+        const input = event.target;
+        const img = document.getElementById('avatarAslabPreview');
+        const initial = document.getElementById('avatarAslabInitial');
+
+        if (!input.files || !input.files[0]) {
+            return;
+        }
+
+        const file = input.files[0];
+        if (file.size > 2 * 1024 * 1024) {
+            alert('Ukuran foto maksimal 2MB.');
+            input.value = '';
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            img.src = e.target.result;
+            img.classList.remove('d-none');
+            initial.classList.add('d-none');
+        };
+        reader.readAsDataURL(file);
+    }
+</script>
+@endpush
