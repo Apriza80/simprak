@@ -284,7 +284,24 @@
                 $revisiOpen = (bool) ($sesiTarget?->revisi_open ?? $sesiTarget?->is_open ?? true);
                 $finalOpen = (bool) ($sesiTarget?->final_open ?? $sesiTarget?->is_open ?? true);
 
+                $sesiOptions = collect([1 => $sesi1, 2 => $sesi2])->filter();
+                $sesiMapData = $sesiOptions->mapWithKeys(fn ($s, $no) => [
+                    (string) $no => [
+                        'id' => $s->id,
+                        'nomor_sesi' => (int) ($s->nomor_sesi ?? $no),
+                        'label' => 'Sesi ' . ($s->nomor_sesi ?? $no),
+                        'acc' => $formatInputDatetime($s->acc_deadline),
+                        'revisi' => $formatInputDatetime($s->revisi_deadline),
+                        'final' => $formatInputDatetime($s->final_deadline),
+                        'acc_open' => (bool) ($s->acc_open ?? $s->is_open ?? true),
+                        'revisi_open' => (bool) ($s->revisi_open ?? $s->is_open ?? true),
+                        'final_open' => (bool) ($s->final_open ?? $s->is_open ?? true),
+                    ],
+                ])->all();
+
+                $defaultSesiKey = (string) ($sesiTarget?->nomor_sesi ?? 1);
                 $deadlineFormId = 'formDeadlineKel' . $kel->id;
+                $deadlineBoxId = 'deadlineBoxKel' . $kel->id;
                 $searchInputId = 'cariRosterKel' . $kel->id;
                 $tableBodyId = 'tbodyRosterKel' . $kel->id;
             @endphp
@@ -342,7 +359,7 @@
 
                             <div class="pt-2 border-top">
                                 <div class="row g-2 small">
-                                    <div class="col-4">
+                                    <div class="col-12 col-sm-4">
                                         <div class="d-flex align-items-center justify-content-between gap-1">
                                             <span class="text-primary fw-semibold">Tahap ACC</span>
                                             <span class="badge {{ $accOpen ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary' }}" style="font-size: 0.65rem;">
@@ -353,7 +370,7 @@
                                             {{ $accDeadline ? $formatTanggalImport($accDeadline, 'd M Y • H:i') : 'Menunggu Aslab' }}
                                         </div>
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-sm-4">
                                         <div class="d-flex align-items-center justify-content-between gap-1">
                                             <span class="text-warning-emphasis fw-semibold">Tahap Revisi</span>
                                             <span class="badge {{ $revisiOpen ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary' }}" style="font-size: 0.65rem;">
@@ -364,7 +381,7 @@
                                             {{ $revisiDeadline ? $formatTanggalImport($revisiDeadline, 'd M Y • H:i') : 'Menunggu Aslab' }}
                                         </div>
                                     </div>
-                                    <div class="col-4">
+                                    <div class="col-12 col-sm-4">
                                         <div class="d-flex align-items-center justify-content-between gap-1">
                                             <span class="text-danger fw-semibold">Tahap Final</span>
                                             <span class="badge {{ $finalOpen ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary' }}" style="font-size: 0.65rem;">
@@ -383,12 +400,12 @@
                     <div class="col-12 col-lg-6">
                         <div class="info-subcard d-flex flex-column justify-content-between gap-2">
                             <div class="row g-2 pb-2 border-bottom small">
-                                <div class="col-6">
+                                <div class="col-12 col-sm-6">
                                     <div class="text-secondary">Pertemuan 1</div>
                                     <div class="fw-semibold text-dark">{{ $p1Tanggal }}</div>
                                     <div class="text-secondary" style="font-size: 0.75rem;">{{ $p1Jam }}</div>
                                 </div>
-                                <div class="col-6">
+                                <div class="col-12 col-sm-6">
                                     <div class="text-secondary">Pertemuan 2</div>
                                     <div class="fw-semibold text-dark">{{ $p2Tanggal }}</div>
                                     <div class="text-secondary" style="font-size: 0.75rem;">{{ $p2Jam }}</div>
@@ -396,11 +413,11 @@
                             </div>
 
                             <div class="row g-2 small">
-                                <div class="col-6">
+                                <div class="col-12 col-sm-6">
                                     <div class="text-warning-emphasis fw-semibold">Laporan Sementara</div>
                                     <div class="fw-bold text-dark">{{ $lapSementaraText }}</div>
                                 </div>
-                                <div class="col-6">
+                                <div class="col-12 col-sm-6">
                                     <div class="text-danger fw-semibold">Laporan Akhir</div>
                                     <div class="fw-bold text-dark">{{ $lapAkhirText }}</div>
                                 </div>
@@ -409,92 +426,117 @@
                     </div>
                 </div>
 
-                <!-- Form Atur Deadline & Buka/Tutup Akses per Tahap (Collapse) -->
+                <!-- Form Atur Deadline & Buka/Tutup Akses per Sesi (Collapse) -->
                 <div class="collapse mb-3 pt-3 border-top" id="{{ $deadlineFormId }}">
                     @if ($sesiTarget && \Illuminate\Support\Facades\Route::has('aslab.penilaian.deadline'))
-                        <form method="POST" action="{{ route('aslab.penilaian.deadline') }}">
-                            @csrf
-                            <input type="hidden" name="sesi_praktikum_id" value="{{ $sesiTarget->id }}">
-                            <input type="hidden" name="kelompok_id" value="{{ $kel->id }}">
+                        <div id="{{ $deadlineBoxId }}"
+                             data-sesi-map="{{ json_encode($sesiMapData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) }}">
 
-                            <div class="fw-semibold small text-dark mb-2">
-                                Atur Deadline &amp; Status Akses per Tahap — {{ $kel->nama_kelompok }} (Kelas {{ $kelasLabel }})
-                            </div>
+                            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-2">
+                                <div class="fw-semibold small text-dark">
+                                    Atur Deadline &amp; Status Akses per Tahap — {{ $kel->nama_kelompok }} (Kelas {{ $kelasLabel }})
+                                </div>
 
-                            <div class="row g-3">
-                                <!-- Tahap ACC -->
-                                <div class="col-12 col-md-4">
-                                    <div class="p-2.5 rounded-3 border bg-light bg-opacity-50">
-                                        <div class="d-flex justify-content-between align-items-center mb-1.5">
-                                            <label class="form-label small fw-semibold text-primary mb-0">Deadline ACC</label>
-                                            @if (\Illuminate\Support\Facades\Route::has('aslab.penilaian.buka-akses'))
-                                                <button type="submit"
-                                                        name="tahap"
-                                                        value="acc"
-                                                        formaction="{{ route('aslab.penilaian.buka-akses') }}"
-                                                        formmethod="POST"
-                                                        class="btn btn-sm py-0 px-2 {{ $accOpen ? 'btn-outline-secondary' : 'btn-outline-success' }}"
-                                                        style="font-size: 0.72rem;">
-                                                    {{ $accOpen ? 'Tutup ACC' : 'Buka ACC' }}
+                                @if ($sesiOptions->count() > 1)
+                                    <div class="btn-group btn-group-sm align-self-start align-self-sm-auto" role="group" aria-label="Pilih Sesi">
+                                        @foreach ([1 => $sesi1, 2 => $sesi2] as $no => $sObj)
+                                            @if ($sObj)
+                                                <button type="button"
+                                                        class="btn {{ $sObj->id === $sesiTarget->id ? 'btn-primary' : 'btn-outline-primary' }} fw-semibold js-sesi-tab"
+                                                        data-sesi-key="{{ $no }}"
+                                                        onclick="switchDeadlineSesi('{{ $deadlineBoxId }}', '{{ $no }}')">
+                                                    Sesi {{ $no }}
                                                 </button>
                                             @endif
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
+
+                            <form method="POST" action="{{ route('aslab.penilaian.deadline') }}">
+                                @csrf
+                                <input type="hidden" name="sesi_praktikum_id" class="js-sesi-id" value="{{ $sesiTarget->id }}">
+                                <input type="hidden" name="nomor_sesi" class="js-nomor-sesi" value="{{ $defaultSesiKey }}">
+                                <input type="hidden" name="kelompok_id" value="{{ $kel->id }}">
+
+                                <div class="row g-3">
+                                    <!-- Tahap ACC -->
+                                    <div class="col-12 col-md-4">
+                                        <div class="p-2.5 rounded-3 border bg-light bg-opacity-50">
+                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1.5">
+                                                <label class="form-label small fw-semibold text-primary mb-0">Deadline ACC</label>
+                                                @if (\Illuminate\Support\Facades\Route::has('aslab.penilaian.buka-akses'))
+                                                    <button type="submit"
+                                                            name="tahap"
+                                                            value="acc"
+                                                            formaction="{{ route('aslab.penilaian.buka-akses') }}"
+                                                            formmethod="POST"
+                                                            class="btn btn-sm py-0 px-2 js-toggle-acc {{ $accOpen ? 'btn-outline-secondary' : 'btn-outline-success' }}"
+                                                            style="font-size: 0.72rem;">
+                                                        {{ $accOpen ? 'Tutup ACC' : 'Buka ACC' }}
+                                                    </button>
+                                                @endif
+                                            </div>
+                                            <input type="datetime-local" name="acc_deadline" class="form-control form-control-sm js-acc-input"
+                                                   value="{{ old('acc_deadline', $formatInputDatetime($accDeadline)) }}">
                                         </div>
-                                        <input type="datetime-local" name="acc_deadline" class="form-control form-control-sm"
-                                               value="{{ old('acc_deadline', $formatInputDatetime($accDeadline)) }}">
+                                    </div>
+
+                                    <!-- Tahap Revisi -->
+                                    <div class="col-12 col-md-4">
+                                        <div class="p-2.5 rounded-3 border bg-light bg-opacity-50">
+                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1.5">
+                                                <label class="form-label small fw-semibold text-warning-emphasis mb-0">Deadline Revisi</label>
+                                                @if (\Illuminate\Support\Facades\Route::has('aslab.penilaian.buka-akses'))
+                                                    <button type="submit"
+                                                            name="tahap"
+                                                            value="revisi"
+                                                            formaction="{{ route('aslab.penilaian.buka-akses') }}"
+                                                            formmethod="POST"
+                                                            class="btn btn-sm py-0 px-2 js-toggle-revisi {{ $revisiOpen ? 'btn-outline-secondary' : 'btn-outline-success' }}"
+                                                            style="font-size: 0.72rem;">
+                                                        {{ $revisiOpen ? 'Tutup Revisi' : 'Buka Revisi' }}
+                                                    </button>
+                                                @endif
+                                            </div>
+                                            <input type="datetime-local" name="revisi_deadline" class="form-control form-control-sm js-revisi-input"
+                                                   value="{{ old('revisi_deadline', $formatInputDatetime($revisiDeadline)) }}">
+                                        </div>
+                                    </div>
+
+                                    <!-- Tahap Final -->
+                                    <div class="col-12 col-md-4">
+                                        <div class="p-2.5 rounded-3 border bg-light bg-opacity-50">
+                                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1.5">
+                                                <label class="form-label small fw-semibold text-danger mb-0">Deadline Final</label>
+                                                @if (\Illuminate\Support\Facades\Route::has('aslab.penilaian.buka-akses'))
+                                                    <button type="submit"
+                                                            name="tahap"
+                                                            value="final"
+                                                            formaction="{{ route('aslab.penilaian.buka-akses') }}"
+                                                            formmethod="POST"
+                                                            class="btn btn-sm py-0 px-2 js-toggle-final {{ $finalOpen ? 'btn-outline-secondary' : 'btn-outline-success' }}"
+                                                            style="font-size: 0.72rem;">
+                                                        {{ $finalOpen ? 'Tutup Final' : 'Buka Final' }}
+                                                    </button>
+                                                @endif
+                                            </div>
+                                            <input type="datetime-local" name="final_deadline" class="form-control form-control-sm js-final-input"
+                                                   value="{{ old('final_deadline', $formatInputDatetime($finalDeadline)) }}">
+                                        </div>
                                     </div>
                                 </div>
 
-                                <!-- Tahap Revisi -->
-                                <div class="col-12 col-md-4">
-                                    <div class="p-2.5 rounded-3 border bg-light bg-opacity-50">
-                                        <div class="d-flex justify-content-between align-items-center mb-1.5">
-                                            <label class="form-label small fw-semibold text-warning-emphasis mb-0">Deadline Revisi</label>
-                                            @if (\Illuminate\Support\Facades\Route::has('aslab.penilaian.buka-akses'))
-                                                <button type="submit"
-                                                        name="tahap"
-                                                        value="revisi"
-                                                        formaction="{{ route('aslab.penilaian.buka-akses') }}"
-                                                        formmethod="POST"
-                                                        class="btn btn-sm py-0 px-2 {{ $revisiOpen ? 'btn-outline-secondary' : 'btn-outline-success' }}"
-                                                        style="font-size: 0.72rem;">
-                                                    {{ $revisiOpen ? 'Tutup Revisi' : 'Buka Revisi' }}
-                                                </button>
-                                            @endif
-                                        </div>
-                                        <input type="datetime-local" name="revisi_deadline" class="form-control form-control-sm"
-                                               value="{{ old('revisi_deadline', $formatInputDatetime($revisiDeadline)) }}">
-                                    </div>
+                                <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mt-3">
+                                    <span class="small text-secondary js-sesi-hint">
+                                        Mengatur deadline untuk <strong>{{ 'Sesi ' . ($sesiTarget->nomor_sesi ?? 1) }}</strong> (kosong jika belum diatur).
+                                    </span>
+                                    <button type="submit" class="btn btn-primary btn-sm fw-semibold px-4 align-self-end align-self-sm-auto">
+                                        <i class="bi bi-calendar-check me-1"></i> Simpan Deadline Tahap
+                                    </button>
                                 </div>
-
-                                <!-- Tahap Final -->
-                                <div class="col-12 col-md-4">
-                                    <div class="p-2.5 rounded-3 border bg-light bg-opacity-50">
-                                        <div class="d-flex justify-content-between align-items-center mb-1.5">
-                                            <label class="form-label small fw-semibold text-danger mb-0">Deadline Final</label>
-                                            @if (\Illuminate\Support\Facades\Route::has('aslab.penilaian.buka-akses'))
-                                                <button type="submit"
-                                                        name="tahap"
-                                                        value="final"
-                                                        formaction="{{ route('aslab.penilaian.buka-akses') }}"
-                                                        formmethod="POST"
-                                                        class="btn btn-sm py-0 px-2 {{ $finalOpen ? 'btn-outline-secondary' : 'btn-outline-success' }}"
-                                                        style="font-size: 0.72rem;">
-                                                    {{ $finalOpen ? 'Tutup Final' : 'Buka Final' }}
-                                                </button>
-                                            @endif
-                                        </div>
-                                        <input type="datetime-local" name="final_deadline" class="form-control form-control-sm"
-                                               value="{{ old('final_deadline', $formatInputDatetime($finalDeadline)) }}">
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="d-flex justify-content-end mt-3">
-                                <button type="submit" class="btn btn-primary btn-sm fw-semibold px-4">
-                                    <i class="bi bi-calendar-check me-1"></i> Simpan Deadline Tahap
-                                </button>
-                            </div>
-                        </form>
+                            </form>
+                        </div>
                     @else
                         <div class="text-secondary small">Sesi praktikum belum tersedia atau route deadline belum terdaftar.</div>
                     @endif
@@ -509,8 +551,8 @@
                         </div>
                         <input type="text"
                                id="{{ $searchInputId }}"
-                               class="form-control form-control-sm"
-                               style="max-width: 240px;"
+                               class="form-control form-control-sm w-100"
+                               style="max-width: 260px;"
                                placeholder="Cari NIM atau nama..."
                                onkeyup="filterRosterTable('{{ $searchInputId }}', '{{ $tableBodyId }}')">
                     </div>
@@ -572,6 +614,53 @@
             const text = row.textContent.toLowerCase();
             row.style.display = text.includes(q) ? '' : 'none';
         });
+    }
+
+    function applyToggleStyle(btn, isOpen, labelTahap) {
+        if (!btn) return;
+        btn.classList.remove('btn-outline-secondary', 'btn-outline-success');
+        if (isOpen) {
+            btn.classList.add('btn-outline-secondary');
+            btn.textContent = 'Tutup ' + labelTahap;
+        } else {
+            btn.classList.add('btn-outline-success');
+            btn.textContent = 'Buka ' + labelTahap;
+        }
+    }
+
+    function switchDeadlineSesi(boxId, sesiKey) {
+        const box = document.getElementById(boxId);
+        if (!box) return;
+
+        const map = JSON.parse(box.getAttribute('data-sesi-map') || '{}');
+        const data = map[String(sesiKey)];
+        if (!data) return;
+
+        box.querySelectorAll('.js-sesi-tab').forEach((btn) => {
+            const active = btn.getAttribute('data-sesi-key') === String(sesiKey);
+            btn.classList.toggle('btn-primary', active);
+            btn.classList.toggle('btn-outline-primary', !active);
+        });
+
+        const sesiIdInput = box.querySelector('.js-sesi-id');
+        const nomorSesiInput = box.querySelector('.js-nomor-sesi');
+        const accInput = box.querySelector('.js-acc-input');
+        const revInput = box.querySelector('.js-revisi-input');
+        const finInput = box.querySelector('.js-final-input');
+        const hint = box.querySelector('.js-sesi-hint');
+
+        if (sesiIdInput) sesiIdInput.value = data.id ?? '';
+        if (nomorSesiInput) nomorSesiInput.value = data.nomor_sesi ?? sesiKey;
+        if (accInput) accInput.value = data.acc ?? '';
+        if (revInput) revInput.value = data.revisi ?? '';
+        if (finInput) finInput.value = data.final ?? '';
+        if (hint) {
+            hint.innerHTML = `Mengatur deadline untuk <strong>${data.label}</strong> (kosong jika belum diatur).`;
+        }
+
+        applyToggleStyle(box.querySelector('.js-toggle-acc'), !!data.acc_open, 'ACC');
+        applyToggleStyle(box.querySelector('.js-toggle-revisi'), !!data.revisi_open, 'Revisi');
+        applyToggleStyle(box.querySelector('.js-toggle-final'), !!data.final_open, 'Final');
     }
 </script>
 @endpush

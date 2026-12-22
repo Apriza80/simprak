@@ -384,7 +384,9 @@ class AslabController extends Controller
             'final_deadline' => $final,
         ]);
 
-        return back()->with('success', 'Batas waktu tahap ACC, Revisi, dan Final berhasil disimpan.');
+        $labelSesi = 'Sesi ' . ($sesi->nomor_sesi ?? 1);
+
+        return back()->with('success', "Batas waktu tahap ACC, Revisi, dan Final untuk {$labelSesi} berhasil disimpan.");
     }
 
     public function ubahStatusLaporan(Request $request): RedirectResponse
@@ -431,9 +433,19 @@ class AslabController extends Controller
             'sesi_praktikum_id' => ['required', 'exists:sesi_praktikums,id'],
             'kelompok_id' => ['nullable', 'exists:kelompoks,id'],
             'tahap' => ['nullable', 'in:acc,revisi,final'],
+            'nomor_sesi' => ['nullable', 'integer', 'in:1,2'],
         ]);
 
         $sesi = SesiPraktikum::with('praktikum.kelompoks')->findOrFail($validated['sesi_praktikum_id']);
+        if (!empty($validated['nomor_sesi']) && (int) ($sesi->nomor_sesi ?? 0) !== (int) $validated['nomor_sesi']) {
+            $sesiTarget = SesiPraktikum::where('praktikum_id', $sesi->praktikum_id)
+                ->where('nomor_sesi', (int) $validated['nomor_sesi'])
+                ->first();
+            if ($sesiTarget) {
+                $sesi = $sesiTarget;
+            }
+        }
+
         $mengampu = $sesi->praktikum?->kelompoks?->contains('aslab_id', Auth::id()) ?? false;
 
         if (!$mengampu) {
@@ -464,7 +476,9 @@ class AslabController extends Controller
             }
         }
 
-        return back()->with('success', 'Akses upload sesi praktikum telah diperbarui.');
+        $labelSesi = 'Sesi ' . ($sesi->nomor_sesi ?? 1);
+
+        return back()->with('success', "Akses upload {$labelSesi} telah diperbarui.");
     }
 
     public function pindahKelompok(): View
@@ -614,9 +628,6 @@ class AslabController extends Controller
         }
         if (Schema::hasColumn('pengumpulan_laporans', 'path_file')) {
             $defaults['path_file'] = '';
-        }
-        if (Schema::hasColumn('pengumpulan_laporans', 'file_path')) {
-            $defaults['file_path'] = '';
         }
 
         return PengumpulanLaporan::firstOrCreate(

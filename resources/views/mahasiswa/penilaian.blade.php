@@ -49,19 +49,28 @@
             ? $kelompoks->where('praktikum_id', $selectedPraktikum->id)->values()
             : $kelompoks->values());
 
-        $sesiListFilter = $sesiOptions ?? ($selectedPraktikum
-            ? ($selectedPraktikum->sesiPraktikums ?? collect())->sortBy('nomor_sesi')->values()
-            : $kelompoks->flatMap(fn ($k) => $k->praktikum?->sesiPraktikums ?? collect())
-                ->sortBy('nomor_sesi')
-                ->unique('nomor_sesi')
-                ->values());
+        $sesiListFilter = ($sesiOptions ?? collect())
+            ->filter(fn ($s) => in_array((int) ($s->nomor_sesi ?? 0), [1, 2], true))
+            ->sortBy('nomor_sesi')
+            ->unique('nomor_sesi')
+            ->values();
+
+        if ($sesiListFilter->isEmpty()) {
+            $sesiListFilter = collect([
+                (object) ['id' => 1, 'nomor_sesi' => 1],
+                (object) ['id' => 2, 'nomor_sesi' => 2],
+            ]);
+        }
 
         $cards = collect();
         $activeKelompoks = $targetKelompoks ?? $kelompoks;
 
         foreach ($activeKelompoks as $kel) {
             $praktikum = $kel->praktikum;
-            $sesiPraktikums = ($praktikum?->sesiPraktikums ?? collect())->sortBy('nomor_sesi')->values();
+            $sesiPraktikums = ($praktikum?->sesiPraktikums ?? collect())
+                ->filter(fn ($s) => in_array((int) ($s->nomor_sesi ?? 0), [1, 2], true))
+                ->sortBy('nomor_sesi')
+                ->values();
 
             if ($selectedSesi) {
                 $sesiPraktikums = $sesiPraktikums->where('nomor_sesi', (int) $selectedSesi->nomor_sesi)->values();
@@ -109,8 +118,9 @@
                 <select name="sesi_id" class="form-select" onchange="this.form.submit()">
                     <option value="" {{ empty($selectedSesi?->id) ? 'selected' : '' }}>Semua Sesi</option>
                     @foreach ($sesiListFilter as $s)
-                        <option value="{{ $s->id }}" {{ (int) ($selectedSesi?->id) === (int) $s->id ? 'selected' : '' }}>
-                            Sesi {{ $s->nomor_sesi ?? 1 }}
+                        @php $noSesi = (int) ($s->nomor_sesi ?? 1); @endphp
+                        <option value="{{ $s->id }}" {{ (int) ($selectedSesi?->nomor_sesi ?? 0) === $noSesi ? 'selected' : '' }}>
+                            Sesi {{ $noSesi }}
                         </option>
                     @endforeach
                 </select>
@@ -172,13 +182,6 @@
                         $hasFile = !empty($rawPath);
                         $jumlahKomentar = $laporan?->komentars?->count() ?? 0;
 
-                        $bukaUrl = route('mahasiswa.penilaian.tahap', [
-                            'tahap' => $tahapKey,
-                            'praktikum_id' => $praktikum?->id,
-                            'kelompok_id' => $kel->id,
-                            'sesi_id' => $sesi->id,
-                        ]);
-
                         $uploadUrl = route('mahasiswa.penilaian.tahap', [
                             'tahap' => $tahapKey,
                             'praktikum_id' => $praktikum?->id,
@@ -211,14 +214,9 @@
                                 <div class="small text-secondary">{{ $meta['desc'] }}</div>
                             </div>
 
-                            <div class="d-flex flex-wrap align-items-center gap-2 flex-shrink-0">
-                                <a href="{{ $bukaUrl }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 py-2">
-                                    <i class="bi bi-folder2-open me-1"></i> Buka
-                                </a>
-                                <a href="{{ $uploadUrl }}" class="btn btn-primary btn-sm fw-semibold px-3 py-2">
-                                    <i class="bi bi-upload me-1"></i> {{ $hasFile ? 'Upload Ulang' : 'Upload' }}
-                                </a>
-                            </div>
+                            <a href="{{ $uploadUrl }}" class="btn btn-primary btn-sm fw-semibold px-3 py-2 flex-shrink-0">
+                                <i class="bi bi-upload me-1"></i> {{ $hasFile ? 'Upload Ulang' : 'Upload' }}
+                            </a>
                         </div>
                     </div>
                 @endforeach

@@ -11,342 +11,283 @@
 
 @push('styles')
 <style>
-    .aslab-dash a,
-    .aslab-dash a:hover,
-    .aslab-dash a:focus {
-        text-decoration: none !important;
+    .aslab-hero {
+        border: 1px solid #dbeafe;
+        border-radius: 18px;
+        background: linear-gradient(125deg, #eff6ff 0%, #ffffff 55%, #f8fafc 100%);
     }
 
-    .kpi-tile {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        height: 100%;
-        padding: 1rem 1.1rem;
+    .aslab-stat {
+        border: 1px solid #e2e8f0;
         border-radius: 16px;
         background: #ffffff;
-        border: 1px solid #e2e8f0;
-        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
-        color: #0f172a !important;
-        transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+        padding: 1.1rem 1.2rem;
+        transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
     }
 
-    .kpi-tile:hover {
+    .aslab-stat:hover {
         transform: translateY(-2px);
         border-color: #93c5fd;
-        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
+        box-shadow: 0 10px 24px rgba(37, 99, 235, 0.06);
     }
 
-    .kpi-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.5rem;
-        margin-bottom: 0.65rem;
-    }
+    .accent-blue { border-top: 3px solid #2563eb; }
+    .accent-sky { border-top: 3px solid #0284c7; }
+    .accent-amber { border-top: 3px solid #d97706; }
+    .accent-emerald { border-top: 3px solid #16a34a; }
 
-    .kpi-label {
-        font-size: 0.82rem;
-        font-weight: 600;
-        color: #64748b;
-        line-height: 1.25;
-    }
-
-    .kpi-badge-icon {
-        width: 34px;
-        height: 34px;
-        border-radius: 10px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        font-size: 1rem;
-    }
-
-    .kpi-value {
-        font-size: 1.75rem;
-        font-weight: 700;
-        line-height: 1.05;
-        margin-bottom: 0.35rem;
-    }
-
-    .kpi-sub {
-        font-size: 0.78rem;
-        color: #64748b;
-    }
-
-    .dash-panel {
+    .queue-item {
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
         background: #ffffff;
+        padding: 0.95rem 1.1rem;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .queue-item:hover {
+        border-color: #93c5fd;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    }
+
+    .side-panel {
         border: 1px solid #e2e8f0;
         border-radius: 16px;
-        padding: 1.15rem 1.25rem;
-        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+        background: #ffffff;
+        padding: 1.1rem 1.2rem;
     }
 
-    .queue-row {
+    .deadline-row {
         border: 1px solid #e2e8f0;
-        background: #f8fafc;
         border-radius: 12px;
-        padding: 0.9rem 1rem;
-    }
-
-    .deadline-item {
-        border: 1px solid #e2e8f0;
         background: #f8fafc;
-        border-radius: 12px;
         padding: 0.75rem 0.9rem;
-    }
-
-    .empty-state-box {
-        border: 1px dashed #cbd5e1;
-        background: #f8fafc;
-        border-radius: 12px;
-        padding: 2rem 1rem;
-        text-align: center;
-        color: #64748b;
-        font-size: 0.875rem;
-    }
-
-    @media (min-width: 768px) {
-        .kpi-tile,
-        .dash-panel {
-            padding: 1.35rem 1.45rem;
-        }
     }
 </style>
 @endpush
 
 @section('content')
     @php
-        $aslabUser = Auth::user();
-        $kelompokBinaan = $kelompoks ?? ($aslabUser
-            ? \App\Models\Kelompok::with(['praktikum.sesiPraktikums', 'anggota'])
-                ->where('aslab_id', $aslabUser->id)
-                ->get()
-            : collect());
+        $aslab = $user ?? Auth::user();
+        $kelompokList = $kelompoks ?? collect();
+        $laporanList = $laporans ?? collect();
 
-        $kelompokIds = $kelompokBinaan->pluck('id');
-        $semuaLaporan = $laporans ?? \App\Models\PengumpulanLaporan::with(['kelompok', 'sesiPraktikum.praktikum', 'mahasiswa'])
-            ->whereIn('kelompok_id', $kelompokIds)
-            ->latest('uploaded_at')
-            ->get();
+        $totalKelompok = $kelompokList->count();
+        $jumlahRevisi = $laporanList->where('tahap', 'revisi')->count();
+        $jumlahFinal = $laporanList->where('tahap', 'final')->count();
+        $perluDicek = $belumDilihat ?? $laporanList->whereNull('seen_by_aslab_at')->count();
 
-        $jumlahKelompok = $kelompokBinaan->count();
-        $perluDicek = $semuaLaporan->whereNull('seen_by_aslab_at')->count();
-        $tahapRevisi = $semuaLaporan->where('tahap', 'revisi')->count();
-        $sudahFinal = $semuaLaporan->where('tahap', 'final')->count();
+        $antreanTerbaru = $laporanList->take(5);
 
-        $antreanTerbaru = $semuaLaporan->whereNull('seen_by_aslab_at')->take(5);
-        if ($antreanTerbaru->isEmpty()) {
-            $antreanTerbaru = $semuaLaporan->take(5);
-        }
-
-        $sesiTerkait = $kelompokBinaan
-            ->flatMap(fn ($k) => $k->praktikum?->sesiPraktikums ?? collect())
-            ->unique('id')
-            ->sortBy(fn ($s) => $s->acc_deadline ?? $s->revisi_deadline ?? $s->final_deadline ?? now()->addYears(5))
-            ->take(4);
-
-        $pendingPindah = $pendingPindahCount ?? (\Illuminate\Support\Facades\Schema::hasTable('pindah_kelompoks')
-            ? \App\Models\PindahKelompok::where(function ($q) use ($kelompokIds) {
-                $q->whereIn('kelompok_asal_id', $kelompokIds)
-                    ->orWhereIn('kelompok_tujuan_id', $kelompokIds);
-            })->where('status', 'menunggu')->count()
-            : 0);
+        $now = \Carbon\Carbon::now();
+        $daftarSesi = $kelompokList
+            ->flatMap(function ($kel) {
+                $praktikum = $kel->praktikum;
+                return ($praktikum?->sesiPraktikums ?? collect())->map(function ($sesi) use ($praktikum, $kel) {
+                    return (object) [
+                        'praktikum_id' => $praktikum?->id,
+                        'nama_praktikum' => $praktikum?->nama_praktikum ?? 'Praktikum',
+                        'kelompok_id' => $kel->id,
+                        'nomor_sesi' => (int) ($sesi->nomor_sesi ?? 1),
+                        'acc_deadline' => $sesi->acc_deadline,
+                        'revisi_deadline' => $sesi->revisi_deadline,
+                        'final_deadline' => $sesi->final_deadline,
+                    ];
+                });
+            })
+            ->unique(fn ($item) => $item->praktikum_id . '-' . $item->nomor_sesi)
+            ->sortBy([
+                ['nomor_sesi', 'asc'],
+                ['nama_praktikum', 'asc'],
+            ])
+            ->take(4)
+            ->values();
     @endphp
 
-    <div class="aslab-dash">
-        @if (session('success'))
-            <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm rounded-4 mb-4" role="alert">
-                <div class="d-flex align-items-center gap-2">
-                    <i class="bi bi-check-circle-fill fs-5 flex-shrink-0"></i>
-                    <span class="fw-medium">{{ session('success') }}</span>
+    <!-- Hero Header (Tanpa Tombol "Kelompok Saya") -->
+    <div class="aslab-hero p-3 p-md-4 mb-4">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+            <div class="min-w-0">
+                <div class="d-inline-flex align-items-center gap-2 small fw-semibold text-primary mb-1">
+                    <i class="bi bi-shield-check"></i>
+                    <span>Panel Asisten Laboratorium</span>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Tutup"></button>
+                <h3 class="fw-bold text-dark mb-1">Halo, {{ $aslab->name ?? 'Aslab' }}</h3>
+                <div class="text-secondary small">
+                    {{ $totalKelompok }} Kelompok Binaan Aktif
+                </div>
             </div>
-        @endif
 
-        <!-- Header -->
-        <div class="dash-panel mb-4">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                <div class="min-w-0">
-                    <h4 class="fw-bold text-dark mb-1">Halo, {{ $aslabUser->name ?? 'Asisten Laboratorium' }}</h4>
-                    <div class="d-flex flex-wrap align-items-center gap-2 text-secondary small">
-                        <span class="d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-shield-check text-primary"></i> Asisten Laboratorium
-                        </span>
-                        <span>&bull;</span>
-                        <span>{{ $jumlahKelompok }} Kelompok Aktif</span>
-                        @if ($pendingPindah > 0)
-                            <a href="/aslab/pindah" class="badge rounded-pill text-bg-warning">
-                                {{ $pendingPindah }} Pindah Menunggu
-                            </a>
-                        @endif
-                    </div>
+            <a href="{{ route('aslab.penilaian') }}" class="btn btn-primary fw-semibold px-4 py-2 flex-shrink-0 align-self-start align-self-md-center">
+                <i class="bi bi-clipboard-check me-1"></i> Cek Laporan
+            </a>
+        </div>
+    </div>
+
+    <!-- 4 Kartu Ringkasan -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3">
+            <div class="aslab-stat accent-blue h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-medium text-secondary">Kelompok Binaan</span>
+                    <i class="bi bi-people text-primary"></i>
                 </div>
-                <div class="d-flex flex-column flex-sm-row gap-2 flex-shrink-0">
-                    <a href="/aslab/kelompok" class="btn btn-outline-secondary btn-sm fw-semibold px-3 py-2">
-                        <i class="bi bi-people me-1"></i> Kelompok Saya
-                    </a>
-                    <a href="/aslab/penilaian" class="btn btn-primary btn-sm fw-semibold px-3 py-2">
-                        <i class="bi bi-clipboard-check me-1"></i> Cek Laporan
-                    </a>
-                </div>
+                <div class="fw-bold text-dark fs-3 lh-1 mb-1">{{ $totalKelompok }}</div>
+                <a href="{{ route('aslab.kelompok') }}" class="small text-primary text-decoration-none fw-medium">Lihat daftar &rarr;</a>
             </div>
         </div>
-
-        <!-- 4 KPI Card -->
-        <div class="row g-3 mb-4">
-            <div class="col-6 col-xl-3">
-                <a href="/aslab/kelompok" class="kpi-tile">
-                    <div class="kpi-top">
-                        <span class="kpi-label">Kelompok Binaan</span>
-                        <span class="kpi-badge-icon bg-primary-subtle text-primary">
-                            <i class="bi bi-people-fill"></i>
-                        </span>
-                    </div>
-                    <div class="kpi-value text-dark">{{ $jumlahKelompok }}</div>
-                    <div class="kpi-sub text-primary fw-medium">Lihat daftar &rarr;</div>
-                </a>
-            </div>
-
-            <div class="col-6 col-xl-3">
-                <a href="/aslab/penilaian?status=belum_dicek" class="kpi-tile">
-                    <div class="kpi-top">
-                        <span class="kpi-label">Perlu Dicek</span>
-                        <span class="kpi-badge-icon bg-info-subtle text-info-emphasis">
-                            <i class="bi bi-hourglass-split"></i>
-                        </span>
-                    </div>
-                    <div class="kpi-value text-primary">{{ $perluDicek }}</div>
-                    <div class="kpi-sub">Antrean laporan baru</div>
-                </a>
-            </div>
-
-            <div class="col-6 col-xl-3">
-                <a href="/aslab/penilaian?tahap=revisi" class="kpi-tile">
-                    <div class="kpi-top">
-                        <span class="kpi-label">Tahap Revisi</span>
-                        <span class="kpi-badge-icon bg-warning-subtle text-warning-emphasis">
-                            <i class="bi bi-pencil-square"></i>
-                        </span>
-                    </div>
-                    <div class="kpi-value text-warning-emphasis">{{ $tahapRevisi }}</div>
-                    <div class="kpi-sub">Menunggu perbaikan</div>
-                </a>
-            </div>
-
-            <div class="col-6 col-xl-3">
-                <a href="/aslab/penilaian?tahap=final" class="kpi-tile">
-                    <div class="kpi-top">
-                        <span class="kpi-label">Sudah Final</span>
-                        <span class="kpi-badge-icon bg-success-subtle text-success">
-                            <i class="bi bi-patch-check-fill"></i>
-                        </span>
-                    </div>
-                    <div class="kpi-value text-success">{{ $sudahFinal }}</div>
-                    <div class="kpi-sub">Selesai tahap akhir</div>
-                </a>
+        <div class="col-6 col-xl-3">
+            <div class="aslab-stat accent-sky h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-medium text-secondary">Perlu Dicek</span>
+                    <i class="bi bi-hourglass-split text-info"></i>
+                </div>
+                <div class="fw-bold text-primary fs-3 lh-1 mb-1">{{ $perluDicek }}</div>
+                <div class="small text-secondary">Laporan baru masuk</div>
             </div>
         </div>
+        <div class="col-6 col-xl-3">
+            <div class="aslab-stat accent-amber h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-medium text-secondary">Tahap Revisi</span>
+                    <i class="bi bi-pencil-square text-warning"></i>
+                </div>
+                <div class="fw-bold text-warning-emphasis fs-3 lh-1 mb-1">{{ $jumlahRevisi }}</div>
+                <div class="small text-secondary">Menunggu perbaikan</div>
+            </div>
+        </div>
+        <div class="col-6 col-xl-3">
+            <div class="aslab-stat accent-emerald h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="small fw-medium text-secondary">Sudah Final</span>
+                    <i class="bi bi-patch-check text-success"></i>
+                </div>
+                <div class="fw-bold text-success fs-3 lh-1 mb-1">{{ $jumlahFinal }}</div>
+                <div class="small text-secondary">Selesai tahap akhir</div>
+            </div>
+        </div>
+    </div>
 
-        <!-- Antrean & Deadline -->
-        <div class="row g-4 align-items-start">
-            <div class="col-12 col-lg-8">
-                <div class="dash-panel">
-                    <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                        <div class="min-w-0">
-                            <h6 class="fw-bold text-dark mb-0">Antrean Pengecekan Terbaru</h6>
-                            <div class="text-secondary small">Laporan terbaru pada kelompok binaan Anda</div>
+    <!-- Konten Utama -->
+    <div class="row g-4">
+        <!-- Antrean Pengecekan (Ringkas & Bersih) -->
+        <div class="col-12 col-xl-8">
+            <div class="card-simprak p-3 p-md-4 h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h5 class="fw-bold text-dark mb-0">Antrean Pengecekan</h5>
+                        <div class="text-secondary small">Laporan terbaru yang masuk</div>
+                    </div>
+                    <a href="{{ route('aslab.penilaian') }}" class="small fw-semibold text-primary text-decoration-none">
+                        Lihat Semua &rarr;
+                    </a>
+                </div>
+
+                <div class="d-flex flex-column gap-2.5">
+                    @forelse ($antreanTerbaru as $lap)
+                        @php
+                            $tahapKey = strtolower((string) ($lap->tahap ?? 'acc'));
+                            $tahapClass = match ($tahapKey) {
+                                'revisi' => 'bg-warning-subtle text-warning-emphasis',
+                                'final' => 'bg-success-subtle text-success',
+                                default => 'bg-primary-subtle text-primary',
+                            };
+                            $namaPraktikum = $lap->sesiPraktikum?->praktikum?->nama_praktikum ?? 'Praktikum';
+                            $namaKelompok = $lap->kelompok?->nama_kelompok ?? 'Kelompok';
+                            $namaMhs = $lap->mahasiswa?->name ?? 'Mahasiswa';
+                            $waktuRaw = $lap->uploaded_at ?? $lap->created_at;
+                            $waktuLabel = $waktuRaw
+                                ? \Carbon\Carbon::parse($waktuRaw)->locale('id')->translatedFormat('d M Y · H:i')
+                                : '-';
+                            $periksaUrl = route('aslab.penilaian.detail', [
+                                'laporan_id' => $lap->id,
+                                'mahasiswa_id' => $lap->mahasiswa_id,
+                                'sesi_id' => $lap->sesi_praktikum_id,
+                                'tahap' => $tahapKey,
+                            ]);
+                        @endphp
+
+                        <div class="queue-item">
+                            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+                                <div class="min-w-0">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                        <span class="fw-bold text-dark">{{ $namaMhs }}</span>
+                                        <span class="badge rounded-pill {{ $tahapClass }} fw-semibold">
+                                            {{ strtoupper($tahapKey) }}
+                                        </span>
+                                        @if (is_null($lap->seen_by_aslab_at))
+                                            <span class="badge rounded-pill bg-danger-subtle text-danger">Baru</span>
+                                        @endif
+                                    </div>
+                                    <div class="small text-secondary">
+                                        {{ $namaPraktikum }} &bull; {{ $namaKelompok }} &bull; {{ $waktuLabel }}
+                                    </div>
+                                </div>
+
+                                <a href="{{ $periksaUrl }}" class="btn btn-outline-primary btn-sm fw-semibold px-3 flex-shrink-0 align-self-start align-self-sm-center">
+                                    Periksa
+                                </a>
+                            </div>
                         </div>
-                        <a href="/aslab/penilaian" class="small fw-semibold text-primary flex-shrink-0">Lihat Semua &rarr;</a>
-                    </div>
-
-                    <div class="d-flex flex-column gap-3">
-                        @forelse ($antreanTerbaru as $lap)
-                            @php
-                                $namaKelompok = $lap->kelompok->nama_kelompok ?? 'Kelompok';
-                                $judulSesi = $lap->sesiPraktikum->judul_sesi ?? ('Sesi ' . ($lap->sesiPraktikum->nomor_sesi ?? 1));
-                                $namaFile = $lap->nama_file ?: ($lap->file_name_original ?: basename((string) ($lap->path_file ?? $lap->file_path ?? 'file')));
-                                $uploadFmt = $lap->uploaded_at ? $lap->uploaded_at->format('d M Y, H:i') : '-';
-                                $tahapLabel = match ($lap->tahap) {
-                                    'final' => 'Final',
-                                    'revisi' => 'Revisi',
-                                    default => 'ACC',
-                                };
-                                $deadlineObj = $lap->sesiPraktikum?->deadlineTahap($lap->tahap ?? 'acc');
-                                $deadlineFmt = $deadlineObj ? $deadlineObj->format('d M Y, H:i') : 'Belum diatur';
-                                $badgeClass = match ($lap->tahap) {
-                                    'final' => 'bg-success-subtle text-success',
-                                    'revisi' => 'bg-warning-subtle text-warning-emphasis',
-                                    default => 'bg-primary-subtle text-primary',
-                                };
-                            @endphp
-                            <div class="queue-row">
-                                <div class="d-flex flex-column flex-sm-row justify-content-between gap-3">
-                                    <div class="min-w-0 flex-grow-1">
-                                        <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
-                                            <span class="fw-bold text-dark">{{ $namaKelompok }}</span>
-                                            <span class="badge bg-secondary-subtle text-dark rounded-pill">{{ $judulSesi }}</span>
-                                            <span class="badge {{ $badgeClass }} rounded-pill">{{ $tahapLabel }}</span>
-                                        </div>
-                                        <div class="text-secondary small text-truncate mb-1" title="{{ $namaFile }}">
-                                            <i class="bi bi-file-earmark-text me-1"></i><code>{{ $namaFile }}</code>
-                                        </div>
-                                        <div class="d-flex flex-wrap gap-2 text-secondary small">
-                                            <span>Upload: <strong>{{ $uploadFmt }}</strong></span>
-                                            <span class="d-none d-sm-inline">&bull;</span>
-                                            <span>Deadline: <strong>{{ $deadlineFmt }}</strong></span>
-                                        </div>
-                                    </div>
-                                    <div class="d-flex align-items-sm-center flex-shrink-0">
-                                        <a href="/aslab/penilaian/detail?laporan_id={{ $lap->id }}" class="btn btn-outline-primary btn-sm fw-semibold w-100 px-3">
-                                            Periksa
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                        @empty
-                            <div class="empty-state-box">
-                                <i class="bi bi-inbox fs-4 d-block mb-1 text-muted"></i>
-                                Belum ada laporan pada kelompok binaan Anda.
-                            </div>
-                        @endforelse
-                    </div>
+                    @empty
+                        <div class="text-center text-secondary small py-5">
+                            <i class="bi bi-inbox fs-3 d-block mb-2 opacity-50"></i>
+                            Belum ada laporan masuk untuk diperiksa.
+                        </div>
+                    @endforelse
                 </div>
             </div>
+        </div>
 
-            <div class="col-12 col-lg-4">
-                <div class="dash-panel">
-                    <div class="d-flex justify-content-between align-items-center mb-3">
-                        <h6 class="fw-bold text-dark mb-0">Deadline Terdekat</h6>
-                        <a href="/aslab/penilaian" class="small fw-semibold text-primary">Atur</a>
+        <!-- Status Deadline Sesi (Lebih Jelas dari "Deadline Terdekat") -->
+        <div class="col-12 col-xl-4">
+            <div class="side-panel h-100">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Status Deadline Sesi</h6>
+                        <div class="text-secondary small">Sesi 1 &amp; Sesi 2 binaan Anda</div>
                     </div>
+                    <a href="{{ route('aslab.kelompok') }}" class="small fw-semibold text-primary text-decoration-none">
+                        Atur &rarr;
+                    </a>
+                </div>
 
-                    <div class="d-flex flex-column gap-2">
-                        @forelse ($sesiTerkait as $sesi)
-                            @php
-                                $nextDeadline = $sesi->acc_deadline ?? $sesi->revisi_deadline ?? $sesi->final_deadline;
-                                $isLewat = $nextDeadline ? now()->gt($nextDeadline) : false;
-                            @endphp
-                            <div class="deadline-item">
-                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                                    <div class="fw-semibold text-dark small text-truncate">
-                                        {{ $sesi->praktikum->nama_praktikum ?? 'Praktikum' }} &bull; Sesi {{ $sesi->nomor_sesi }}
-                                    </div>
-                                    <span class="badge rounded-pill flex-shrink-0 {{ !$sesi->is_open ? 'bg-secondary-subtle text-secondary' : ($isLewat ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success') }}">
-                                        {{ !$sesi->is_open ? 'Tutup' : ($isLewat ? 'Lewat' : 'Aktif') }}
-                                    </span>
-                                </div>
-                                <div class="text-secondary small">
-                                    ACC: {{ $sesi->acc_deadline?->format('d M, H:i') ?? '-' }} &bull;
-                                    Rev: {{ $sesi->revisi_deadline?->format('d M, H:i') ?? '-' }}
-                                </div>
+                <div class="d-flex flex-column gap-2">
+                    @forelse ($daftarSesi as $s)
+                        @php
+                            $accSet = !empty($s->acc_deadline);
+                            $revSet = !empty($s->revisi_deadline);
+                            $finSet = !empty($s->final_deadline);
+                            $terisi = ($accSet ? 1 : 0) + ($revSet ? 1 : 0) + ($finSet ? 1 : 0);
+
+                            if ($terisi === 0) {
+                                $statusBadge = ['label' => 'Belum Diatur', 'class' => 'bg-secondary-subtle text-secondary'];
+                            } elseif ($terisi < 3) {
+                                $statusBadge = ['label' => 'Sebagian', 'class' => 'bg-warning-subtle text-warning-emphasis'];
+                            } else {
+                                $statusBadge = ['label' => 'Lengkap', 'class' => 'bg-success-subtle text-success'];
+                            }
+                        @endphp
+
+                        <div class="deadline-row">
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                                <span class="fw-semibold text-dark small text-truncate">
+                                    {{ $s->nama_praktikum }} &bull; Sesi {{ $s->nomor_sesi }}
+                                </span>
+                                <span class="badge rounded-pill {{ $statusBadge['class'] }}" style="font-size: 0.7rem;">
+                                    {{ $statusBadge['label'] }}
+                                </span>
                             </div>
-                        @empty
-                            <div class="text-secondary small py-2">Belum ada jadwal deadline sesi.</div>
-                        @endforelse
-                    </div>
+                            <div class="small text-secondary">
+                                ACC: {{ $accSet ? \Carbon\Carbon::parse($s->acc_deadline)->format('d M') : '-' }}
+                                &bull; Rev: {{ $revSet ? \Carbon\Carbon::parse($s->revisi_deadline)->format('d M') : '-' }}
+                                &bull; Fin: {{ $finSet ? \Carbon\Carbon::parse($s->final_deadline)->format('d M') : '-' }}
+                            </div>
+                        </div>
+                    @empty
+                        <div class="text-center text-secondary small py-4">
+                            Belum ada sesi praktikum.
+                        </div>
+                    @endforelse
                 </div>
             </div>
         </div>

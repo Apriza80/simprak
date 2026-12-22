@@ -333,52 +333,12 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('mahasiswa')->group(functi
 
     Route::get('/praktikum', [MahasiswaController::class, 'praktikum'])->name('mahasiswa.praktikum');
 
-    Route::get('/praktikum/detail', function (Request $request) {
-        $user = Auth::user();
-        $sesiId = $request->query('sesi_id');
-        $praktikumId = $request->query('praktikum_id');
-        $kelompokId = $request->query('kelompok_id');
-
-        $kelompoks = $user
-            ? $user->kelompoks()->with(['praktikum.sesiPraktikums', 'aslab', 'anggota'])->get()
-            : collect();
-
-        $kelompok = $kelompokId
-            ? $kelompoks->firstWhere('id', (int) $kelompokId)
-            : ($praktikumId
-                ? $kelompoks->firstWhere('praktikum_id', (int) $praktikumId)
-                : $kelompoks->first());
-
-        $sesi = \App\Models\SesiPraktikum::with('praktikum.sesiPraktikums')
-            ->when($sesiId, fn ($q) => $q->where('id', (int) $sesiId))
-            ->when(!$sesiId && $praktikumId, fn ($q) => $q->where('praktikum_id', (int) $praktikumId))
-            ->when(!$sesiId && !$praktikumId && $kelompok, fn ($q) => $q->where('praktikum_id', $kelompok->praktikum_id))
-            ->first()
-            ?? $kelompok?->praktikum?->sesiPraktikums?->sortBy('nomor_sesi')->first();
-
-        if (!$kelompok && $sesi) {
-            $kelompok = $kelompoks->firstWhere('praktikum_id', $sesi->praktikum_id);
-        }
-
-        $praktikum = $kelompok?->praktikum ?? $sesi?->praktikum;
-        $anggota = $kelompok?->anggota ?? collect();
-
-        $laporans = ($user && $sesi)
-            ? \App\Models\PengumpulanLaporan::with('komentars.aslab')
-                ->where('mahasiswa_id', $user->id)
-                ->where('sesi_praktikum_id', $sesi->id)
-                ->orderBy('id')
-                ->get()
-            : collect();
-
-        return view('mahasiswa.praktikum-detail', compact('sesi', 'kelompok', 'praktikum', 'anggota', 'laporans'));
-    })->name('mahasiswa.praktikum.detail');
-
     Route::get('/penilaian', function (Request $request) {
         $user = Auth::user();
         $praktikumId = $request->query('praktikum_id');
         $kelompokId = $request->query('kelompok_id');
         $sesiId = $request->query('sesi_id');
+        $nomorSesiParam = $request->query('nomor_sesi');
 
         $kelompoks = $user
             ? $user->kelompoks()->with(['praktikum.sesiPraktikums', 'aslab', 'anggota'])->get()
@@ -396,16 +356,27 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('mahasiswa')->group(functi
             ? $kelompokOptions->firstWhere('id', (int) $kelompokId)
             : ($selectedPraktikum ? $kelompokOptions->first() : null);
 
-        $sesiOptions = $selectedPraktikum
-            ? ($selectedPraktikum->sesiPraktikums ?? collect())->sortBy('nomor_sesi')->values()
-            : $kelompoks->flatMap(fn ($k) => $k->praktikum?->sesiPraktikums ?? collect())
-                ->sortBy('nomor_sesi')
-                ->unique('nomor_sesi')
-                ->values();
+        // Batasi opsi dropdown Sesi hanya ke Sesi 1 dan Sesi 2
+        $sesiSource = $selectedPraktikum
+            ? ($selectedPraktikum->sesiPraktikums ?? collect())
+            : $kelompoks->flatMap(fn ($k) => $k->praktikum?->sesiPraktikums ?? collect());
 
-        $selectedSesi = $sesiId
-            ? $sesiOptions->firstWhere('id', (int) $sesiId)
-            : null;
+        $sesiOptions = $sesiSource
+            ->filter(fn ($s) => in_array((int) ($s->nomor_sesi ?? 0), [1, 2], true))
+            ->sortBy('nomor_sesi')
+            ->unique('nomor_sesi')
+            ->values();
+
+        $selectedSesi = null;
+        if ($sesiId) {
+            $matchedById = $sesiSource->firstWhere('id', (int) $sesiId);
+            if ($matchedById) {
+                $selectedSesi = $sesiOptions->firstWhere('nomor_sesi', (int) $matchedById->nomor_sesi) ?? $matchedById;
+            }
+        }
+        if (!$selectedSesi && $nomorSesiParam) {
+            $selectedSesi = $sesiOptions->firstWhere('nomor_sesi', (int) $nomorSesiParam);
+        }
 
         $targetKelompoks = $kelompoks
             ->when($selectedPraktikum, fn ($col) => $col->where('praktikum_id', $selectedPraktikum->id))
@@ -414,6 +385,7 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('mahasiswa')->group(functi
 
         $targetSesiIds = $targetKelompoks
             ->flatMap(fn ($k) => $k->praktikum?->sesiPraktikums ?? collect())
+            ->filter(fn ($s) => in_array((int) ($s->nomor_sesi ?? 0), [1, 2], true))
             ->when($selectedSesi, fn ($col) => $col->where('nomor_sesi', (int) $selectedSesi->nomor_sesi))
             ->pluck('id')
             ->unique()
